@@ -15,7 +15,7 @@ A full-stack web application connecting volunteers, donors, and people in need t
 | Routing | React Router v6 |
 | Backend | Node.js + Express |
 | Payments | Razorpay (India) |
-| Database | MongoDB (optional) |
+| Database | MongoDB  |
 | State/Toasts | react-hot-toast |
 
 ---
