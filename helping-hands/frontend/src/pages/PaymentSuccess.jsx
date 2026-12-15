@@ -1,7 +1,8 @@
 import { useLocation, Link } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import { CheckCircle, Heart, Download, Share2, ArrowRight } from 'lucide-react';
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { getDonation } from '../utils/api';
 
 function Confetti() {
   const canvasRef = useRef();
@@ -47,7 +48,20 @@ function Confetti() {
 
 export default function PaymentSuccess() {
   const { state } = useLocation();
-  const receiptId = `RCP-HH-${Date.now()}`;
+  const [donation, setDonation] = useState(null);
+  const [lookupError, setLookupError] = useState('');
+
+  useEffect(() => {
+    if (!state?.donationId) return;
+    getDonation(state.donationId)
+      .then((result) => setDonation(result.donation))
+      .catch((error) => setLookupError(error.message || 'Donation confirmation is not available yet.'));
+  }, [state?.donationId]);
+
+  const receiptId = donation?.receiptId || state?.receiptId || 'Pending confirmation';
+  const isNonMonetary = Boolean(state?.nonMonetary);
+  const isPaid = donation?.status === 'paid';
+  const isPending = !isNonMonetary && !isPaid;
 
   return (
     <div className="pt-20 min-h-screen bg-white dark:bg-gray-950 flex items-center justify-center">
@@ -60,7 +74,7 @@ export default function PaymentSuccess() {
 
         <motion.div initial={{ opacity: 0, y: 30 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.3 }}>
           <h1 className="font-display text-4xl font-bold text-gray-900 dark:text-white mb-3">
-            {state?.nonMonetary ? 'Thank You!' : 'Payment Successful!'}
+            {isNonMonetary ? 'Thank You!' : isPaid ? 'Payment Successful!' : 'Payment Confirmation Pending'}
           </h1>
           <p className="text-gray-500 dark:text-gray-400 mb-8">
             {state?.nonMonetary
@@ -82,12 +96,12 @@ export default function PaymentSuccess() {
             <div className="space-y-2.5 text-sm">
               {[
                 { label: 'Receipt ID', value: receiptId },
-                { label: 'Donor Name', value: state?.name || 'Anonymous' },
-                { label: 'Donation Type', value: state?.type || 'General' },
-                !state?.nonMonetary && { label: 'Amount', value: `₹${state?.amount?.toLocaleString() || '0'}` },
-                { label: 'Payment ID', value: state?.paymentId || 'N/A' },
+                { label: 'Donor Name', value: donation?.donorName || state?.name || 'Anonymous' },
+                { label: 'Donation Type', value: donation?.type || state?.type || 'General' },
+                !isNonMonetary && { label: 'Amount', value: `₹${donation?.amount?.toLocaleString() || state?.amount?.toLocaleString() || '0'}` },
+                { label: 'Payment ID', value: donation?.razorpayPaymentId || state?.paymentId || 'N/A' },
                 { label: 'Date', value: new Date().toLocaleDateString('en-IN', { dateStyle: 'full' }) },
-                { label: 'Tax Benefit', value: '80G Eligible ✓' },
+                { label: 'Status', value: isNonMonetary ? 'Request received' : donation?.status || 'Pending' },
               ].filter(Boolean).map(item => (
                 <div key={item.label} className="flex justify-between py-2 border-b border-gray-50 dark:border-gray-800 last:border-0">
                   <span className="text-gray-500">{item.label}</span>
@@ -96,6 +110,8 @@ export default function PaymentSuccess() {
               ))}
             </div>
           </div>
+
+          {isPending && <p className="text-sm text-amber-600 mb-4">{lookupError || 'Your payment may still be processing. Refresh this page in a moment or contact support with your donation reference.'}</p>}
 
           <div className="flex flex-col sm:flex-row gap-3">
             <button className="btn-ghost flex-1 flex items-center justify-center gap-2 text-sm">
@@ -110,7 +126,7 @@ export default function PaymentSuccess() {
           </div>
 
           <p className="mt-6 text-sm text-gray-400">
-            A confirmation email with your 80G receipt will be sent to your registered email address.
+            A donation receipt is available only after payment verification. Tax-exemption eligibility depends on the organisation's applicable registration.
           </p>
         </motion.div>
       </div>
