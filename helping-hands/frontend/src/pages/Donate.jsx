@@ -67,14 +67,6 @@ export default function Donate() {
       return;
     }
 
-    // Money donation → redirect to Razorpay payment page
-    if (selected === 'money') {
-      toast.success('Redirecting to secure payment page...');
-      setTimeout(() => { window.open('https://rzp.io/rzp/JLTZoOtN', '_blank'); }, 800);
-      navigate('/payment-success', { state: { type: cat.label, amount: Number(finalAmount), name: form.name, nonMonetary: false, paymentId: `rzp_link_${Date.now()}` } });
-      return;
-    }
-
     await initiatePayment({
       amount: Number(finalAmount),
       donationType: cat.label,
