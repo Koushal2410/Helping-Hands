@@ -1,56 +1,72 @@
 import { useState } from 'react';
 import toast from 'react-hot-toast';
-import { createOrder, verifyPayment, recordDonation } from '../utils/api';
+import { createOrder, verifyPayment, cancelPayment } from '../utils/api';
 
 export function usePayment() {
   const [loading, setLoading] = useState(false);
 
-  const initiatePayment = async ({ amount, donationType, donorName, donorEmail, onSuccess, onFailure }) => {
+  const initiatePayment = async ({ amount, donationType, donorName, donorEmail, items, onSuccess, onFailure }) => {
     setLoading(true);
+    let donationId;
     try {
-      const res = await createOrder({ amount, donationType, donorName });
-      const { order, key } = res;
+      const result = await createOrder({ amount, donationType, donorName, donorEmail, items });
+      const { order, key } = result;
+      donationId = result.donationId;
 
-      // Demo mode (no real Razorpay keys)
-      if (order.demo || key === 'demo_key') {
-        await recordDonation({ type: donationType, amount, paymentId: `pay_demo_${Date.now()}`, donorName, donorEmail });
-        toast.success('🎉 Donation recorded! (Demo mode)');
-        onSuccess?.({ paymentId: `pay_demo_${Date.now()}`, amount, donationType });
-        setLoading(false);
-        return;
+      if (!window.Razorpay) {
+        throw new Error('Razorpay Checkout did not load. Please refresh and try again.');
       }
 
       const options = {
         key,
         amount: order.amount,
         currency: order.currency,
-        name: 'Helping Hands Foundation',
+        name: 'Helping Hands',
         description: `${donationType} Donation`,
         order_id: order.id,
         prefill: { name: donorName, email: donorEmail },
         theme: { color: '#e11d48' },
         handler: async (response) => {
           try {
-            await verifyPayment({
+            const verified = await verifyPayment({
+              donationId,
               razorpay_order_id: response.razorpay_order_id,
               razorpay_payment_id: response.razorpay_payment_id,
-              razorpay_signature: response.razorpay_signature,
+              razorpay_signature: response.razorpay_signature
             });
-            await recordDonation({ type: donationType, amount, paymentId: response.razorpay_payment_id, donorName, donorEmail });
-            toast.success('✅ Payment successful! Thank you for your donation.');
-            onSuccess?.({ paymentId: response.razorpay_payment_id, amount, donationType });
-          } catch {
-            toast.error('Payment verification failed.');
+            if (!verified.success || verified.status !== 'paid') {
+              throw new Error('Payment is not yet confirmed as captured.');
+            }
+            toast.success('Payment verified. Thank you for your donation!');
+            onSuccess?.({
+              donationId,
+              receiptId: verified.receiptId,
+              paymentId: verified.paymentId || response.razorpay_payment_id,
+              amount,
+              donationType
+            });
+          } catch (error) {
+            toast.error(error.message || 'We could not verify the payment. Please contact support before paying again.');
             onFailure?.();
           }
         },
-        modal: { ondismiss: () => { toast('Payment cancelled.'); onFailure?.(); } }
+        modal: {
+          ondismiss: async () => {
+            try { await cancelPayment({ donationId }); } catch { /* Webhook may still confirm a captured payment. */ }
+            toast('Checkout closed. If you completed payment, wait for confirmation.');
+            onFailure?.();
+          }
+        }
       };
 
-      const rzp = new window.Razorpay(options);
-      rzp.open();
-    } catch (err) {
-      toast.error(err.message || 'Payment failed');
+      const checkout = new window.Razorpay(options);
+      checkout.on('payment.failed', () => {
+        toast.error('Payment failed. You can retry after checking your bank or UPI app.');
+        onFailure?.();
+      });
+      checkout.open();
+    } catch (error) {
+      toast.error(error.message || 'Unable to start payment');
       onFailure?.();
     } finally {
       setLoading(false);
