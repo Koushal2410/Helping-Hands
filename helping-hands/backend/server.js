@@ -3,46 +3,58 @@ const cors = require("cors");
 const dotenv = require("dotenv");
 const connectDB = require("./config/db");
 
-// Load env variables
 dotenv.config();
 
-// Connect to MongoDB
-connectDB();
-
 const app = express();
+const allowedOrigins = (process.env.FRONTEND_URL || "http://localhost:5173")
+  .split(",")
+  .map((origin) => origin.trim())
+  .filter(Boolean);
 
-// Middleware
-app.use(cors());
-app.use(express.json());
+app.use(cors({
+  origin(origin, callback) {
+    if (!origin || allowedOrigins.includes(origin)) {
+      return callback(null, true);
+    }
+    return callback(new Error("Origin not allowed by CORS"));
+  }
+}));
+
+app.use(express.json({
+  verify: (req, res, buffer) => {
+    req.rawBody = Buffer.from(buffer);
+  }
+}));
 
 app.get("/", (req, res) => {
   res.send("Helping Hands Backend is Running Successfully!");
 });
-// Routes
-const donationRoutes = require("./routes/donations");
-const volunteerRoutes = require('./routes/volunteers');
-const paymentRoutes = require('./routes/payments');
-const contactRoutes = require('./routes/contact');
-app.use("/api/donations", donationRoutes);
+
 app.use("/api/donations", require("./routes/donations"));
+app.use("/api/admin-auth", require("./routes/adminAuth"));
+app.use("/api/volunteers", require("./routes/volunteers"));
+app.use("/api/payments", require("./routes/payments"));
+app.use("/api/contact", require("./routes/contact"));
 
-app.use('/api/admin-auth', require('./routes/adminAuth'));
-app.use('/api/volunteers', volunteerRoutes);
-app.use('/api/payments', paymentRoutes);
-app.use('/api/contact', contactRoutes);
-
-// Health check
 app.get("/api/health", (req, res) => {
   res.json({
     status: "OK",
-    message: "Helping Hands API is running ",
+    message: "Helping Hands API is running",
     timestamp: new Date()
   });
 });
 
-// Start server
 const PORT = process.env.PORT || 5000;
 
-app.listen(PORT, () => {
-  console.log(` Server running on http://localhost:${PORT}`);
-});
+connectDB()
+  .then(() => {
+    app.listen(PORT, () => {
+      console.log(`Server running on port ${PORT}`);
+    });
+  })
+  .catch((error) => {
+    console.error("Server startup aborted because MongoDB is unavailable:", error.message);
+    process.exit(1);
+  });
+
+module.exports = app;
