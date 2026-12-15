@@ -1,4 +1,6 @@
 import { useState } from "react";
+import { usePayment } from "../hooks/usePayment";
+import { useNavigate } from "react-router-dom";
 
 const restaurants = [
   {
@@ -30,6 +32,10 @@ const restaurants = [
 export default function FoodDonation() {
   const [selectedRestaurant, setSelectedRestaurant] = useState(null);
   const [cart, setCart] = useState([]);
+  const [donorName, setDonorName] = useState("");
+  const [donorEmail, setDonorEmail] = useState("");
+  const { initiatePayment, loading } = usePayment();
+  const navigate = useNavigate();
 
   const addToCart = (item) => {
     setCart([...cart, item]);
@@ -41,34 +47,22 @@ export default function FoodDonation() {
 
   const total = cart.reduce((sum, item) => sum + item.price, 0);
 
-  const handlePayment = () => {
-    const options = {
-      key: "YOUR_RAZORPAY_KEY",
-      amount: total * 100,
-      currency: "INR",
-      name: "Helping Hands",
-      description: "Food Donation",
-      handler: async function (response) {
-        alert("Payment Successful ✅");
-
-        // Save donation to backend
-        await fetch("http://localhost:5000/api/donations/record", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            type: "food",
-            items: cart,
-            amount: total,
-            paymentId: response.razorpay_payment_id
-          })
-        });
-
+  const handlePayment = async () => {
+    if (!donorName.trim() || !donorEmail.trim()) {
+      alert("Please enter your name and email before continuing.");
+      return;
+    }
+    await initiatePayment({
+      amount: total,
+      donationType: "Food Donation",
+      donorName: donorName.trim(),
+      donorEmail: donorEmail.trim(),
+      items: cart.map((item) => ({ itemId: item.id, quantity: 1 })),
+      onSuccess: (data) => {
         setCart([]);
+        navigate("/payment-success", { state: { ...data, type: "Food Donation", name: donorName.trim() } });
       }
-    };
-
-    const rzp = new window.Razorpay(options);
-    rzp.open();
+    });
   };
 
   return (
@@ -107,9 +101,14 @@ export default function FoodDonation() {
 
       <h3>Total: ₹{total}</h3>
 
+      <label>Donor name</label>
+      <input value={donorName} onChange={(event) => setDonorName(event.target.value)} placeholder="Your name" />
+      <label>Email</label>
+      <input type="email" value={donorEmail} onChange={(event) => setDonorEmail(event.target.value)} placeholder="you@example.com" />
+
       {total > 0 && (
-        <button onClick={handlePayment}>
-          Pay ₹{total}
+        <button onClick={handlePayment} disabled={loading}>
+          {loading ? "Starting checkout..." : `Pay ₹${total}`}
         </button>
       )}
     </div>
