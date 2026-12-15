@@ -43,7 +43,7 @@ const markPaid = async (orderId, paymentId) => {
   if (current.status === 'paid') return current.razorpayPaymentId === paymentId ? current : null;
   if (current.status !== 'pending') return null;
   return Donation.findOneAndUpdate(
-    { _id: current._id, status: 'pending' },
+    { _id: current._id, status: { $in: ['pending', 'cancelled', 'failed'] } },
     { $set: { status: 'paid', razorpayPaymentId: paymentId, paidAt: new Date() } },
     { new: true }
   );
@@ -180,8 +180,10 @@ router.post('/webhook', async (req, res) => {
         }
       }
     } else if (event === 'payment.failed' && payment?.order_id) {
-      await Donation.updateOne({ razorpayOrderId: payment.order_id, status: 'pending' }, {
-        $set: { status: 'failed', failureReason: String(payment.error_description || 'Payment failed').slice(0, 500) }
+      // Razorpay orders can have multiple attempts. Keep the donation payable
+      // until captured, explicitly cancelled, or reconciled by support.
+      await Donation.updateOne({ razorpayOrderId: payment.order_id, status: { $in: ['pending', 'cancelled'] } }, {
+        $set: { failureReason: String(payment.error_description || 'Payment attempt failed').slice(0, 500) }
       });
     }
     return res.json({ success: true, received: true });
