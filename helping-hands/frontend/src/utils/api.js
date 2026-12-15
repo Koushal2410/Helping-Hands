@@ -19,14 +19,12 @@ export default api;
 // Payment helpers
 export const createOrder = (data) => api.post('/payments/create-order', data);
 export const verifyPayment = (data) => api.post('/payments/verify', data);
+export const cancelPayment = (data) => api.post('/payments/cancel', data);
 export const getStats = () => api.get('/payments/donations-stats');
+export const getDonation = (id) => api.get(`/donations/${encodeURIComponent(id)}`);
 
 // Volunteer
 export const registerVolunteer = (data) => api.post('/volunteers/register', data);
-
-// Donations
-export const recordDonation = (data) => api.post('/donations/record', data);
-export const getDonationHistory = () => api.get('/donations/history');
 
 // Contact
 export const sendContact = (data) => api.post('/contact/send', data);
