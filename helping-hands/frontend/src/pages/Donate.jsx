@@ -34,7 +34,7 @@ const categories = [
     desc: 'Support our programs directly. 80% of funds go directly to beneficiaries.',
     amountNeeded: true,
     presets: [500, 1000, 2500, 5000],
-    details: ['80G tax exemption eligible', 'Quarterly utilization report', 'Donor wall recognition', 'Receipt via email immediately'],
+    details: ['Donation receipt after payment confirmation', 'Quarterly utilization report', 'Donor wall recognition', 'Receipt via email immediately'],
   },
 ];
 
@@ -241,7 +241,7 @@ export default function Donate() {
                   </div>
                 </div>
                 <div className="bg-green-50 dark:bg-green-950/30 border border-green-200 dark:border-green-800 rounded-xl p-3 mb-6 text-sm text-green-700 dark:text-green-400 flex items-center gap-2">
-                  <CheckCircle className="w-4 h-4 shrink-0" /> 80G Tax Exemption certificate will be emailed to you.
+                  <CheckCircle className="w-4 h-4 shrink-0" /> A confirmation receipt is available after payment verification. Tax benefits depend on the organisation's registration.
                 </div>
                 <div className="flex gap-3">
                   <button onClick={() => setStep(2)} className="btn-ghost flex-1">Back</button>
