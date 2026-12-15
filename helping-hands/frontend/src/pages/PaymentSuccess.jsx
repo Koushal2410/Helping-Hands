@@ -1,6 +1,6 @@
 import { useLocation, Link } from 'react-router-dom';
 import { motion } from 'framer-motion';
-import { CheckCircle, Heart, Download, Share2, ArrowRight } from 'lucide-react';
+import { CheckCircle, Heart, ArrowRight } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { getDonation } from '../utils/api';
 
@@ -114,12 +114,6 @@ export default function PaymentSuccess() {
           {isPending && <p className="text-sm text-amber-600 mb-4">{lookupError || 'Your payment may still be processing. Refresh this page in a moment or contact support with your donation reference.'}</p>}
 
           <div className="flex flex-col sm:flex-row gap-3">
-            <button className="btn-ghost flex-1 flex items-center justify-center gap-2 text-sm">
-              <Download className="w-4 h-4" /> Download Receipt
-            </button>
-            <button className="btn-ghost flex-1 flex items-center justify-center gap-2 text-sm">
-              <Share2 className="w-4 h-4" /> Share
-            </button>
             <Link to="/dashboard" className="btn-primary flex-1 flex items-center justify-center gap-2 text-sm">
               Dashboard <ArrowRight className="w-4 h-4" />
             </Link>
