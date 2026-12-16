@@ -1,6 +1,7 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { usePayment } from "../hooks/usePayment";
 import { useNavigate } from "react-router-dom";
+import { getPaymentMode } from "../utils/api";
 
 const restaurants = [
   {
@@ -36,6 +37,15 @@ export default function FoodDonation() {
   const [donorEmail, setDonorEmail] = useState("");
   const { initiatePayment, loading } = usePayment();
   const navigate = useNavigate();
+  const [paymentMode, setPaymentMode] = useState("unknown");
+
+  useEffect(() => {
+    let active = true;
+    getPaymentMode()
+      .then((result) => { if (active) setPaymentMode(result.mode || "unknown"); })
+      .catch(() => {});
+    return () => { active = false; };
+  }, []);
 
   const addToCart = (item) => {
     setCart([...cart, item]);
@@ -106,6 +116,13 @@ export default function FoodDonation() {
       <label>Email</label>
       <input type="email" value={donorEmail} onChange={(event) => setDonorEmail(event.target.value)} placeholder="you@example.com" />
 
+      {paymentMode === "test" && total > 0 && (
+        <div style={{ padding: "12px", background: "#fff7ed", color: "#92400e", margin: "12px 0", borderRadius: "8px" }}>
+          Razorpay test mode: no real money is charged. If UPI ID entry is available, try success@razorpay
+          (success) or failure@razorpay (failure). If UPI ID entry is rejected, use a test card
+          or mock netbanking. Do not use a real UPI app or scan the test QR.
+        </div>
+      )}
       {total > 0 && (
         <button onClick={handlePayment} disabled={loading}>
           {loading ? "Starting checkout..." : `Pay ₹${total}`}
