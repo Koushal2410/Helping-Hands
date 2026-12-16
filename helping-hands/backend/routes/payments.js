@@ -41,7 +41,7 @@ const markPaid = async (orderId, paymentId) => {
   const current = await Donation.findOne({ razorpayOrderId: orderId });
   if (!current) return null;
   if (current.status === 'paid') return current.razorpayPaymentId === paymentId ? current : null;
-  if (current.status !== 'pending') return null;
+  if (!['pending', 'cancelled', 'failed'].includes(current.status)) return null;
   return Donation.findOneAndUpdate(
     { _id: current._id, status: { $in: ['pending', 'cancelled', 'failed'] } },
     { $set: { status: 'paid', razorpayPaymentId: paymentId, paidAt: new Date() } },
@@ -63,12 +63,13 @@ router.post('/create-order', async (req, res) => {
     }
 
     const isFood = type.toLowerCase() === 'food' || type.toLowerCase() === 'food donation';
-    const items = isFood ? normalizeFoodItems(req.body.items) : [];
-    const amount = isFood
+    const hasFoodItems = isFood && req.body.items != null;
+    const items = hasFoodItems ? normalizeFoodItems(req.body.items) : [];
+    const amount = hasFoodItems
       ? items.reduce((sum, item) => sum + item.unitPrice * item.quantity, 0)
       : Number(req.body.amount);
 
-    if (!isFood && (!Number.isSafeInteger(amount) || amount < 1 || amount > 1000000)) {
+    if (!Number.isSafeInteger(amount) || amount < 1 || amount > 1000000) {
       return res.status(400).json({ success: false, message: 'Donation amount must be a whole number between ₹1 and ₹10,00,000' });
     }
 
@@ -113,7 +114,7 @@ router.post('/verify', async (req, res) => {
     if (donation.status === 'paid') {
       return res.json({ success: donation.razorpayPaymentId === paymentId, status: 'paid', donationId, receiptId: donation.receiptId });
     }
-    if (donation.status !== 'pending') {
+    if (!['pending', 'cancelled', 'failed'].includes(donation.status)) {
       return res.status(409).json({ success: false, status: donation.status, message: 'Donation is no longer payable' });
     }
 
@@ -172,6 +173,11 @@ router.post('/webhook', async (req, res) => {
     const event = req.body.event;
     const payment = req.body.payload?.payment?.entity;
     if (event === 'payment.captured' && payment) {
+      const matched = await Donation.findOne({ razorpayOrderId: payment.order_id });
+      if (!matched || payment.amount !== matched.amount * 100 || payment.currency !== matched.currency || payment.status !== 'captured') {
+        console.warn('Captured payment webhook did not match expected order details');
+        return res.status(400).json({ success: false, message: 'Payment mismatch' });
+      }
       const result = await markPaid(payment.order_id, payment.id);
       if (!result) {
         const existing = await Donation.findOne({ razorpayOrderId: payment.order_id });
