@@ -20,6 +20,7 @@ export default api;
 export const createOrder = (data) => api.post('/payments/create-order', data);
 export const verifyPayment = (data) => api.post('/payments/verify', data);
 export const cancelPayment = (data) => api.post('/payments/cancel', data);
+export const getPaymentMode = () => api.get('/payments/mode');
 export const getStats = () => api.get('/payments/donations-stats');
 export const getDonation = (id) => api.get(`/donations/${encodeURIComponent(id)}`);
 
