@@ -59,6 +59,16 @@ export function usePayment() {
         }
       };
 
+      // Razorpay test-mode QR codes cannot be paid using real UPI apps.
+      // Hide UPI only in sandbox checkout; live payment methods remain unchanged.
+      if (typeof key === 'string' && key.startsWith('rzp_test_')) {
+        options.config = {
+          display: {
+            hide: [{ method: 'upi' }]
+          }
+        };
+      }
+
       const checkout = new window.Razorpay(options);
       checkout.on('payment.failed', () => {
         toast.error('Payment failed. You can retry after checking your bank or UPI app.');
