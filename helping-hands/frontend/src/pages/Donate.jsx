@@ -9,32 +9,32 @@ const categories = [
   {
     id: 'blood', icon: Droplets, label: 'Blood Donation', color: 'from-red-500 to-crimson-600',
     badge: 'bg-red-100 text-red-700 dark:bg-red-950 dark:text-red-400',
-    desc: 'Donate blood and save up to 3 lives. We organize camps every weekend.',
+    desc: 'Register your interest in supporting blood donation initiatives.',
     amountNeeded: false,
-    details: ['Free health checkup included', 'Certificate of donation', 'Snacks & refreshments provided', 'Camp locations across 12 cities'],
+    details: ['Contact the team to learn about upcoming donation opportunities', 'Donation availability depends on local organizers'],
   },
   {
     id: 'food', icon: Utensils, label: 'Food Donation', color: 'from-amber-500 to-orange-500',
     badge: 'bg-amber-100 text-amber-700 dark:bg-amber-950 dark:text-amber-400',
-    desc: 'Partner with hotels to redirect surplus food or fund meal programs.',
+    desc: 'Support food donation initiatives through a monetary contribution.',
     amountNeeded: true,
     presets: [100, 250, 500, 1000],
-    details: ['₹100 feeds 2 people for a day', 'Hotel surplus food collection', 'Direct delivery to shelters', 'Monthly reports sent'],
+    details: ['Choose an amount to contribute', 'Your payment is recorded only after Razorpay verification'],
   },
   {
     id: 'clothes', icon: Shirt, label: 'Clothes Donation', color: 'from-ocean-500 to-blue-600',
     badge: 'bg-blue-100 text-blue-700 dark:bg-blue-950 dark:text-blue-400',
-    desc: 'Donate gently used or new clothes for distribution to underprivileged communities.',
+    desc: 'Express interest in donating clean, gently used or new clothes.',
     amountNeeded: false,
-    details: ['Schedule a pickup from your home', 'All seasons accepted', 'Clean & sorted before distribution', 'Tax benefit certificate available'],
+    details: ['Contact the team to arrange a collection', 'Availability depends on local volunteers'],
   },
   {
     id: 'money', icon: CreditCard, label: 'Monetary Donation', color: 'from-purple-500 to-violet-600',
     badge: 'bg-purple-100 text-purple-700 dark:bg-purple-950 dark:text-purple-400',
-    desc: 'Support our programs directly. 80% of funds go directly to beneficiaries.',
+    desc: 'Support Helping Hands initiatives with a monetary contribution.',
     amountNeeded: true,
     presets: [500, 1000, 2500, 5000],
-    details: ['Donation receipt after payment confirmation', 'Quarterly utilization report', 'Donor wall recognition', 'Receipt via email immediately'],
+    details: ['Razorpay payment verification', 'Payment reference available after successful confirmation'],
   },
 ];
 
@@ -62,8 +62,7 @@ export default function Donate() {
     if (cat.amountNeeded && (!finalAmount || finalAmount < 1)) { toast.error('Enter valid amount'); return; }
 
     if (!cat.amountNeeded) {
-      toast.success(`🎉 Thank you ${form.name}! We'll contact you to coordinate your ${cat.label.toLowerCase()}.`);
-      navigate('/payment-success', { state: { type: cat.label, amount: 0, name: form.name, nonMonetary: true } });
+      toast.error('Online scheduling for physical donations is not available yet. Please contact Helping Hands directly.');
       return;
     }
 
