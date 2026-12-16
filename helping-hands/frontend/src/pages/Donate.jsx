@@ -1,9 +1,10 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Droplets, Utensils, Shirt, CreditCard, Heart, CheckCircle, User, Mail, Phone, MapPin } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { usePayment } from '../hooks/usePayment';
 import { useNavigate } from 'react-router-dom';
+import { getPaymentMode } from '../utils/api';
 
 const categories = [
   {
@@ -46,6 +47,15 @@ export default function Donate() {
   const [form, setForm] = useState({ name: '', email: '', phone: '', address: '' });
   const { initiatePayment, loading } = usePayment();
   const navigate = useNavigate();
+  const [paymentMode, setPaymentMode] = useState('unknown');
+
+  useEffect(() => {
+    let active = true;
+    getPaymentMode()
+      .then((response) => { if (active) setPaymentMode(response.mode || 'unknown'); })
+      .catch(() => {});
+    return () => { active = false; };
+  }, []);
 
   const cat = categories.find(c => c.id === selected);
 
@@ -239,6 +249,13 @@ export default function Donate() {
                     <span className="font-medium dark:text-white">Razorpay (UPI / Card / NetBanking)</span>
                   </div>
                 </div>
+                {cat.amountNeeded && paymentMode === 'test' && (
+                  <div className="bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800 rounded-xl p-4 mb-4 text-sm text-amber-900 dark:text-amber-200">
+                    <p className="font-semibold mb-1">Razorpay test mode — no real money is charged</p>
+                    <p>If a UPI ID field is available, Razorpay documents <code className="font-mono">success@razorpay</code> for success and <code className="font-mono">failure@razorpay</code> for failure. Ordinary UPI IDs and real UPI apps are not for sandbox payments.</p>
+                    <p className="mt-2">If the test UPI ID is rejected, choose a Razorpay test card or mock netbanking instead. Manual UPI ID entry is restricted on some current checkout flows.</p>
+                  </div>
+                )}
                 <div className="bg-green-50 dark:bg-green-950/30 border border-green-200 dark:border-green-800 rounded-xl p-3 mb-6 text-sm text-green-700 dark:text-green-400 flex items-center gap-2">
                   <CheckCircle className="w-4 h-4 shrink-0" /> A confirmation receipt is available after payment verification. Tax benefits depend on the organisation's registration.
                 </div>
