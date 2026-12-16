@@ -246,14 +246,15 @@ export default function Donate() {
                   )}
                   <div className="flex justify-between py-2">
                     <span className="text-gray-500">Payment via</span>
-                    <span className="font-medium dark:text-white">Razorpay (UPI / Card / NetBanking)</span>
+                    <span className="font-medium dark:text-white">{paymentMode === "test" ? "Test card / mock Netbanking" : "Razorpay Checkout"}</span>
                   </div>
                 </div>
                 {cat.amountNeeded && paymentMode === 'test' && (
                   <div className="bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800 rounded-xl p-4 mb-4 text-sm text-amber-900 dark:text-amber-200">
-                    <p className="font-semibold mb-1">Razorpay test mode — no real money is charged</p>
-                    <p>If a UPI ID field is available, Razorpay documents <code className="font-mono">success@razorpay</code> for success and <code className="font-mono">failure@razorpay</code> for failure. Ordinary UPI IDs and real UPI apps are not for sandbox payments.</p>
-                    <p className="mt-2">If the test UPI ID is rejected, choose a Razorpay test card or mock netbanking instead. Manual UPI ID entry is restricted on some current checkout flows.</p>
+                    <p className="font-semibold mb-1">Test payment only — the QR code cannot accept real UPI payments</p>
+                    <p><strong>Do not scan the test QR code with Google Pay, PhonePe, or a real UPI app.</strong> It is displayed by Razorpay's sandbox checkout and is not a payable merchant QR code.</p>
+                    <p className="mt-2">For a simulated payment, choose <strong>Card</strong> or <strong>Netbanking</strong> in Razorpay Checkout and use the test credentials/mocks shown by Razorpay. No money will be debited.</p>
+                    <p className="mt-2">If manual UPI entry is offered, Razorpay also documents <code className="font-mono">success@razorpay</code> and <code className="font-mono">failure@razorpay</code>, but UPI ID entry may not be available in your checkout.</p>
                   </div>
                 )}
                 <div className="bg-green-50 dark:bg-green-950/30 border border-green-200 dark:border-green-800 rounded-xl p-3 mb-6 text-sm text-green-700 dark:text-green-400 flex items-center gap-2">
