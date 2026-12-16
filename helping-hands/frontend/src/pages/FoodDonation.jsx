@@ -118,9 +118,9 @@ export default function FoodDonation() {
 
       {paymentMode === "test" && total > 0 && (
         <div style={{ padding: "12px", background: "#fff7ed", color: "#92400e", margin: "12px 0", borderRadius: "8px" }}>
-          Razorpay test mode: no real money is charged. If UPI ID entry is available, try success@razorpay
-          (success) or failure@razorpay (failure). If UPI ID entry is rejected, use a test card
-          or mock netbanking. Do not use a real UPI app or scan the test QR.
+          Razorpay test mode: no real money is charged. UPI is hidden in this test checkout
+          because sandbox QR codes are not payable with real UPI apps. Select a test card
+          or mock netbanking. Do not use a real UPI app or scan a test QR code.
         </div>
       )}
       {total > 0 && (
