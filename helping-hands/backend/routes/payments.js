@@ -199,6 +199,13 @@ router.post('/webhook', async (req, res) => {
   }
 });
 
+router.get('/mode', (req, res) => {
+  const keyId = process.env.RAZORPAY_KEY_ID || '';
+  const mode = keyId.startsWith('rzp_test_') ? 'test'
+    : keyId.startsWith('rzp_live_') ? 'live' : 'unconfigured';
+  return res.json({ success: true, mode });
+});
+
 router.get('/donations-stats', async (req, res) => {
   try {
     const [summary] = await Donation.aggregate([
