@@ -1,7 +1,6 @@
 import { useState, useEffect } from 'react';
 import { motion } from 'framer-motion';
 import { Heart, Droplets, Utensils, Shirt, CreditCard, Calendar, Award, TrendingUp, Download } from 'lucide-react';
-import { getDonationHistory } from '../utils/api';
 import { CardSkeleton } from '../components/Skeleton';
 
 const typeIcon = { Blood: Droplets, Food: Utensils, Clothes: Shirt, Money: CreditCard };
@@ -14,23 +13,17 @@ const typeColor = {
 
 export default function Dashboard() {
   const [donations, setDonations] = useState([]);
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(false);
 
-  useEffect(() => {
-    getDonationHistory().then(res => {
-      setDonations(res.donations || []);
-      setLoading(false);
-    }).catch(() => setLoading(false));
-  }, []);
 
   const totalAmount = donations.filter(d => d.amount > 0).reduce((sum, d) => sum + d.amount, 0);
   const byType = donations.reduce((acc, d) => { acc[d.type] = (acc[d.type] || 0) + 1; return acc; }, {});
 
   const summaryCards = [
-    { icon: Heart, label: 'Total Donations', value: donations.length, color: 'from-crimson-500 to-rose-400', sub: 'All time' },
-    { icon: CreditCard, label: 'Amount Donated', value: `₹${totalAmount.toLocaleString()}`, color: 'from-purple-500 to-violet-400', sub: 'Total' },
-    { icon: Droplets, label: 'Blood Donations', value: byType.Blood || 0, color: 'from-red-500 to-crimson-400', sub: 'Units' },
-    { icon: Award, label: 'Impact Score', value: '⭐ Gold', color: 'from-amber-500 to-orange-400', sub: 'Donor tier' },
+    { icon: Heart, label: 'Total Donations', value: '—', color: 'from-crimson-500 to-rose-400', sub: 'History unavailable' },
+    { icon: CreditCard, label: 'Amount Donated', value: '—', color: 'from-purple-500 to-violet-400', sub: 'History unavailable' },
+    { icon: Droplets, label: 'Blood Donations', value: '—', color: 'from-red-500 to-crimson-400', sub: 'History unavailable' },
+    { icon: Award, label: 'Impact Score', value: 'Not available', color: 'from-amber-500 to-orange-400', sub: 'History unavailable' },
   ];
 
   return (
@@ -39,7 +32,7 @@ export default function Dashboard() {
         {/* Header */}
         <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} className="mb-10">
           <h1 className="font-display text-4xl font-bold text-gray-900 dark:text-white mb-2">My Dashboard</h1>
-          <p className="text-gray-500 dark:text-gray-400">Track your donations, participation, and impact.</p>
+          <p className="text-gray-500 dark:text-gray-400">Personal donation history is not available yet. Your payment receipt can be checked using its reference.</p>
         </motion.div>
 
         {/* Summary Cards */}
@@ -74,7 +67,7 @@ export default function Dashboard() {
               ) : donations.length === 0 ? (
                 <div className="p-10 text-center text-gray-400">
                   <Heart className="w-12 h-12 mx-auto mb-3 opacity-30" />
-                  <p>No donations yet. <a href="/donate" className="text-crimson-500 font-medium">Make your first donation!</a></p>
+                  <p>Personal donation history will be available after secure accounts are connected. <a href="/donate" className="text-crimson-500 font-medium">Visit donations</a></p>
                 </div>
               ) : (
                 <div className="divide-y divide-gray-100 dark:divide-gray-800">
@@ -113,10 +106,10 @@ export default function Dashboard() {
               </h3>
               <div className="space-y-3">
                 {[
-                  { badge: '🩸', title: 'First Blood Donor', earned: true },
-                  { badge: '🍱', title: '10 Meals Funded', earned: donations.filter(d=>d.type==='Food').length > 0 },
-                  { badge: '⭐', title: 'Gold Tier Donor', earned: totalAmount >= 1000 },
-                  { badge: '🤝', title: 'Community Hero', earned: donations.length >= 5 },
+                  { badge: '🩸', title: 'First Blood Donor', earned: false },
+                  { badge: '🍱', title: '10 Meals Funded', earned: false },
+                  { badge: '⭐', title: 'Gold Tier Donor', earned: false },
+                  { badge: '🤝', title: 'Community Hero', earned: false },
                 ].map((a, i) => (
                   <div key={a.title} className={`flex items-center gap-3 p-2.5 rounded-xl ${a.earned ? 'bg-amber-50 dark:bg-amber-950/30' : 'opacity-40 bg-gray-50 dark:bg-gray-800'}`}>
                     <span className="text-xl">{a.badge}</span>
@@ -143,9 +136,9 @@ export default function Dashboard() {
             <div className="glass-card p-6 bg-gradient-to-br from-crimson-50 to-rose-50 dark:from-crimson-950/20 dark:to-rose-950/20 border-crimson-100 dark:border-crimson-900">
               <h3 className="font-semibold text-crimson-700 dark:text-crimson-400 mb-3">Your Impact</h3>
               <div className="space-y-2 text-sm text-crimson-600 dark:text-crimson-300">
-                <p>❤️ {donations.length} lives touched</p>
-                <p>🍱 ~{(totalAmount / 50).toFixed(0)} meals funded</p>
-                <p>🌍 Part of India's top 5% donors</p>
+                <p>❤️ Personal impact reporting coming soon</p>
+                <p>🍱 Meal funding reporting is not yet available</p>
+                <p>🌍 Impact statistics require verified donation records</p>
               </div>
             </div>
           </div>
