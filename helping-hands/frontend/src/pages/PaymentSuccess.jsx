@@ -65,10 +65,10 @@ export default function PaymentSuccess() {
 
   return (
     <div className="pt-20 min-h-screen bg-white dark:bg-gray-950 flex items-center justify-center">
-      <Confetti />
+      {(isNonMonetary || isPaid) && <Confetti />}
       <div className="max-w-lg w-full mx-auto px-4 text-center">
         <motion.div initial={{ scale: 0, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} transition={{ type: 'spring', bounce: 0.5 }}
-          className="w-24 h-24 bg-gradient-to-br from-green-400 to-emerald-500 rounded-full flex items-center justify-center mx-auto mb-6 shadow-xl shadow-green-500/30">
+          className={`w-24 h-24 bg-gradient-to-br ${isPending ? 'from-amber-400 to-orange-500 shadow-amber-500/30' : 'from-green-400 to-emerald-500 shadow-green-500/30'} rounded-full flex items-center justify-center mx-auto mb-6 shadow-xl`}>
           <CheckCircle className="w-12 h-12 text-white" />
         </motion.div>
 
@@ -77,9 +77,11 @@ export default function PaymentSuccess() {
             {isNonMonetary ? 'Thank You!' : isPaid ? 'Payment Successful!' : 'Payment Confirmation Pending'}
           </h1>
           <p className="text-gray-500 dark:text-gray-400 mb-8">
-            {state?.nonMonetary
-              ? `We've received your ${state?.type} donation request, ${state?.name}. Our team will contact you within 48 hours.`
-              : `Your donation of ₹${state?.amount?.toLocaleString()} has been received. You're making a real difference!`}
+            {isNonMonetary
+              ? 'This request has not been saved to the donation database. Contact the team to coordinate a physical donation.'
+              : isPaid
+                ? `Your payment of ₹${donation?.amount?.toLocaleString()} has been verified and recorded.`
+                : 'Your payment has not yet been verified. Do not make another payment until you confirm the status.'}
           </p>
 
           {/* Receipt Card */}
@@ -90,7 +92,7 @@ export default function PaymentSuccess() {
               </div>
               <div>
                 <p className="font-bold text-gray-900 dark:text-white">Helping Hands Foundation</p>
-                <p className="text-xs text-gray-400">Official Donation Receipt</p>
+                <p className="text-xs text-gray-400">{isPaid ? 'Verified Payment Record' : 'Donation Status (not a receipt)'}</p>
               </div>
             </div>
             <div className="space-y-2.5 text-sm">
@@ -120,7 +122,7 @@ export default function PaymentSuccess() {
           </div>
 
           <p className="mt-6 text-sm text-gray-400">
-            A donation receipt is available only after payment verification. Tax-exemption eligibility depends on the organisation's applicable registration.
+            This page is not a tax-exemption certificate. Tax eligibility must be independently confirmed with the organisation.
           </p>
         </motion.div>
       </div>
