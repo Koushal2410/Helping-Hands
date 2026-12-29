@@ -29,7 +29,9 @@ const volunteerSchema = new Schema({
   availability: { type: String, enum: ['weekdays', 'weekends', 'both', 'flexible'], required: true },
   skills: [{ type: String, maxlength: 80 }],
   message: text(2000),
-  status: { type: String, enum: ['pending', 'approved', 'rejected'], default: 'pending' }
+  status: { type: String, enum: ['pending', 'approved', 'rejected'], default: 'pending' },
+  reviewedAt: Date,
+  reviewedBy: { type: Schema.Types.ObjectId, select: false }
 }, { timestamps: true, collection: 'hhvolunteerregistrations' });
 const contactSchema = new Schema({
   name: text(120, true), email: { ...text(254, true), lowercase: true },

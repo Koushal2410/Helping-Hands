@@ -8,6 +8,24 @@ export default function AdminPanel() {
   const [records, setRecords] = useState({ loading: true, data: [], error: '' });
   const [messages, setMessages] = useState({ loading: true, data: [], error: '' });
   const [state, setState] = useState({ loading: true, rows: [], error: '' });
+  const [reviewing, setReviewing] = useState('');
+  const [reviewError, setReviewError] = useState('');
+  async function reviewVolunteer(v, status) {
+    if (reviewing || !window.confirm(`${status === 'approved' ? 'Approve' : 'Reject'} the application from ${v.name}? This records your review decision.`)) return;
+    setReviewing(v.id);
+    setReviewError('');
+    try {
+      const response = await fetch('/api/volunteers/' + encodeURIComponent(v.id) + '/review', {
+        method: 'PATCH', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ status }), signal: AbortSignal.timeout(45000)
+      });
+      const result = await response.json();
+      if (!response.ok || !result.success) throw new Error(result.message || 'Unable to review application.');
+      setState(prev => ({ ...prev, rows: prev.rows.map(row => row.id === v.id ? { ...row, ...result.volunteer } : row) }));
+    } catch (error) {
+      setReviewError(error.message || 'Review failed. Refresh and try again.');
+    } finally { setReviewing(''); }
+  }
   useEffect(() => {
     let active = true;
     fetch('/api/volunteers/list', {credentials:'same-origin',signal:AbortSignal.timeout(45000)})
@@ -28,9 +46,11 @@ export default function AdminPanel() {
       <Link to="/account-security" className="btn-primary flex items-center gap-2"><KeyRound size={18}/> Change password</Link>
     </div>
     <section className="glass-card p-6">
-      <h2 className="font-display text-2xl font-bold flex items-center gap-2"><Users size={22}/> Volunteer registrations</h2>
+      <h2 className="font-display text-2xl font-bold flex items-center gap-2"><Users size={22}/> Volunteer applications</h2>
+      <p className="text-sm text-gray-500 mt-1">Review each application and confirm the candidate’s details before approval. Only approved volunteers are included in the public volunteer count.</p>
+      {reviewError && <p role="alert" className="mt-3 text-red-500 text-sm">{reviewError}</p>}
       {state.loading ? <p className="mt-4 text-sm text-gray-500">Loading registrations…</p> : state.error ? <p role="alert" className="mt-4 text-red-500 text-sm">{state.error}</p> : state.rows.length === 0 ? <p className="mt-4 text-gray-500">No volunteer applications are currently stored by the service.</p> :
-      <div className="overflow-auto mt-5"><table className="w-full text-sm text-left"><thead><tr className="border-b border-gray-300 dark:border-gray-700"><th className="p-3">Name</th><th className="p-3">Email</th><th className="p-3">Location</th><th className="p-3">Status</th></tr></thead><tbody>{state.rows.map(v=><tr key={v.id} className="border-b border-gray-200 dark:border-gray-800"><td className="p-3">{v.name}</td><td className="p-3">{v.email}</td><td className="p-3">{v.location}</td><td className="p-3">{v.status}</td></tr>)}</tbody></table></div>}
+      <div className="overflow-auto mt-5"><table className="w-full text-sm text-left"><thead><tr className="border-b border-gray-300 dark:border-gray-700"><th className="p-3">Name</th><th className="p-3">Email</th><th className="p-3">Location</th><th className="p-3">Status</th><th className="p-3">Review</th></tr></thead><tbody>{state.rows.map(v=><tr key={v.id} className="border-b border-gray-200 dark:border-gray-800"><td className="p-3">{v.name}<div className="text-xs text-gray-500">{v.phone}</div></td><td className="p-3">{v.email}</td><td className="p-3">{v.location}<div className="text-xs text-gray-500 capitalize">{v.availability}</div>{v.skills?.length > 0 && <div className="text-xs mt-1">{v.skills.join(', ')}</div>}{v.message && <p className="text-xs mt-1 max-w-xs whitespace-pre-wrap break-words">{v.message}</p>}</td><td className="p-3 capitalize">{v.status}</td><td className="p-3">{v.status === 'pending' ? <div className="flex gap-2"><button type="button" disabled={!!reviewing} onClick={()=>reviewVolunteer(v,'approved')} className="px-3 py-2 rounded-lg border border-green-600 text-green-600 text-xs font-medium disabled:opacity-50">{reviewing === v.id ? 'Reviewing…' : 'Approve'}</button><button type="button" disabled={!!reviewing} onClick={()=>reviewVolunteer(v,'rejected')} className="px-3 py-2 rounded-lg border border-red-500 text-red-500 text-xs font-medium disabled:opacity-50">Reject</button></div> : <span className="text-xs text-gray-500">Reviewed{v.reviewedAt ? ' · ' + new Date(v.reviewedAt).toLocaleDateString('en-IN') : ''}</span>}</td></tr>)}</tbody></table></div>}
     </section>
     <section className="glass-card p-6">
       <h2 className="font-display text-2xl font-bold">Donation records</h2>

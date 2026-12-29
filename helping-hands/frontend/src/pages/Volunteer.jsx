@@ -10,7 +10,7 @@ const skills = ['Teaching', 'Medical', 'Driving', 'Cooking', 'Photography', 'Eve
 const perks = [
   { emoji: '🏅', title: 'Volunteer Certificate', desc: 'Get certified recognition for your service hours.' },
   { emoji: '🌟', title: 'Skill Development', desc: 'Training workshops and leadership programs.' },
-  { emoji: '🤝', title: 'Community Network', desc: 'Connect with 800+ like-minded volunteers.' },
+  { emoji: '🤝', title: 'Community Network', desc: 'Connect with fellow volunteers.' },
   { emoji: '📊', title: 'Impact Reports', desc: 'See exactly how your contribution is making a difference.' },
 ];
 
@@ -35,7 +35,7 @@ export default function Volunteer() {
     try {
       await registerVolunteer(form);
       setSubmitted(true);
-      toast.success('Welcome to the Helping Hands family! 🎉');
+      toast.success('Application submitted for review.');
     } catch (err) {
       toast.error(err.message || 'Registration failed. Please try again.');
     } finally {
@@ -50,12 +50,12 @@ export default function Volunteer() {
           <div className="w-24 h-24 bg-green-100 dark:bg-green-950 rounded-full flex items-center justify-center mx-auto mb-6">
             <CheckCircle className="w-12 h-12 text-green-500" />
           </div>
-          <h2 className="font-display text-3xl font-bold text-gray-900 dark:text-white mb-4">You're In! 🎉</h2>
+          <h2 className="font-display text-3xl font-bold text-gray-900 dark:text-white mb-4">Application submitted</h2>
           <p className="text-gray-500 dark:text-gray-400 mb-8">
-            Welcome, <strong>{form.name}</strong>! Your volunteer registration is confirmed. Our coordinator will reach out to you at <strong>{form.email}</strong> within 48 hours.
+            Thank you, <strong>{form.name}</strong>! Your volunteer application is pending review. The team can contact you at <strong>{form.email}</strong> if follow-up is needed.
           </p>
           <div className="flex gap-3 justify-center">
-            <button onClick={() => setSubmitted(false)} className="btn-ghost">Register Another</button>
+            <button onClick={() => setSubmitted(false)} className="btn-ghost">Submit another application</button>
             <a href="/events" className="btn-primary">View Events</a>
           </div>
         </motion.div>
@@ -162,7 +162,7 @@ export default function Volunteer() {
 
               <button type="submit" disabled={loading} className="btn-primary w-full flex items-center justify-center gap-2 py-4">
                 {loading ? <span className="w-5 h-5 border-2 border-white/50 border-t-white rounded-full animate-spin" /> : <Send className="w-5 h-5" />}
-                {loading ? 'Submitting...' : 'Submit Registration'}
+                {loading ? 'Submitting...' : 'Submit Application'}
               </button>
             </motion.form>
           </div>
