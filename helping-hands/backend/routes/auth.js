@@ -2,6 +2,7 @@ const express = require('express');
 const mongoose = require('mongoose');
 const crypto = require('node:crypto');
 const { promisify } = require('node:util');
+const { recoveryMode, canSendTo, deliverReset } = require('../services/resetEmail');
 
 const router = express.Router();
 const scrypt = promisify(crypto.scrypt);
@@ -184,24 +185,16 @@ router.post('/logout', wrap(async (req, res) => {
   res.json({ success: true });
 }));
 
-function mailConfigured() { return !!(process.env.RESEND_API_KEY && process.env.RESET_FROM_EMAIL); }
-router.get('/status', (req, res) => res.json({ success: true, passwordRecoveryConfigured: mailConfigured() }));
-async function deliverReset(email, token) {
-  // The secret is in a fragment (not sent in the initial page request).
-  const link = 'https://helping-hands-tawny.vercel.app/reset-password#token=' + token;
-  const response = await fetch('https://api.resend.com/emails', {
-    method: 'POST',
-    headers: { Authorization: 'Bearer ' + process.env.RESEND_API_KEY, 'Content-Type': 'application/json' },
-    body: JSON.stringify({ from: process.env.RESET_FROM_EMAIL, to: [email], subject: 'Reset your Helping Hands password', text: 'To set a new Helping Hands password, open this secure link within 15 minutes:\n\n' + link + '\n\nIf you did not request this, ignore this message. Never share this link.' }),
-    signal: AbortSignal.timeout(12000)
-  });
-  if (!response.ok) throw new Error('Email delivery HTTP ' + response.status);
-}
+router.get('/status', (req, res) => {
+  const mode = recoveryMode();
+  res.json({ success: true, passwordRecoveryConfigured: mode !== 'unconfigured', passwordRecoveryMode: mode });
+});
 
 router.post('/forgot-password', wrap(async (req, res) => {
   const email = emailOf(req.body?.email);
   if (!validEmail(email)) return res.status(400).json({ success: false, message: 'Enter a valid email address.' });
-  if (!mailConfigured()) return res.status(503).json({ success: false, message: 'Password recovery email is not configured yet. Please contact support.' });
+  if (recoveryMode() === 'unconfigured') return res.status(503).json({ success: false, message: 'Password recovery email is not configured yet. Please contact support.' });
+  if (!canSendTo(email)) return res.status(503).json({ success: false, message: 'Password recovery is in limited test mode. Only the configured test mailbox can receive emails. Please contact support.' });
   if (await rateLimit('reset-ip', req.ip, 100, 15)) return limited(res);
   if (await rateLimit('reset-email', email, 3, 15)) return res.json({ success: true, message: resetMessage });
   const account = await Account.findOne({ email });
@@ -210,7 +203,7 @@ router.post('/forgot-password', wrap(async (req, res) => {
     const digest = hash(token);
     await Account.updateOne({ _id: account._id }, { $set: { resetHash: digest, resetExpiry: new Date(Date.now() + 15 * 60000) } });
     // Reply generically before delivery to avoid exposing account existence through email latency.
-    void deliverReset(account.email, token).catch(async error => {
+    void deliverReset(account.email, token).then(id => console.log('Password reset email queued:', id)).catch(async error => {
       console.error('Password reset email delivery failed:', error.message);
       try { await Account.updateOne({ _id: account._id, resetHash: digest }, { $unset: { resetHash: 1, resetExpiry: 1 } }); }
       catch { console.error('Failed to clean up undelivered password reset'); }
@@ -257,4 +250,5 @@ router.use((error, req, res, next) => {
 });
 
 module.exports = { router, initializeAuth, authenticated, adminOnly, passwordHash, matchesPassword, validPassword, emailOf };
+
 
