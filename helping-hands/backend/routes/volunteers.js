@@ -1,5 +1,6 @@
 const express = require('express');
 const router = express.Router();
+const { authenticated, adminOnly } = require('./auth');
 const { body, validationResult } = require('express-validator');
 
 // In-memory store (replace with MongoDB in production)
@@ -51,7 +52,7 @@ router.get('/count', (req, res) => {
 });
 
 // GET /api/volunteers/list (admin)
-router.get('/list', (req, res) => {
+router.get('/list', authenticated, adminOnly, (req, res) => {
   res.json({ success: true, volunteers, total: volunteers.length });
 });
 

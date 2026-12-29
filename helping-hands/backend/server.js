@@ -2,11 +2,12 @@ const express = require("express");
 const cors = require("cors");
 const dotenv = require("dotenv");
 const connectDB = require("./config/db");
+const { router: authRouter, initializeAuth } = require('./routes/auth');
 
 dotenv.config();
 
 const app = express();
-const allowedOrigins = (process.env.FRONTEND_URL || "http://localhost:5173")
+const allowedOrigins = ('https://helping-hands-tawny.vercel.app,' + (process.env.FRONTEND_URL || "http://localhost:5173"))
   .split(",")
   .map((origin) => origin.trim())
   .filter(Boolean);
@@ -31,6 +32,7 @@ app.get("/", (req, res) => {
 });
 
 app.use("/api/donations", require("./routes/donations"));
+app.use("/api/auth", authRouter);
 app.use("/api/admin-auth", require("./routes/adminAuth"));
 app.use("/api/volunteers", require("./routes/volunteers"));
 app.use("/api/payments", require("./routes/payments"));
@@ -47,6 +49,7 @@ app.get("/api/health", (req, res) => {
 const PORT = process.env.PORT || 5000;
 
 connectDB()
+  .then(initializeAuth)
   .then(() => {
     app.listen(PORT, () => {
       console.log(`Server running on port ${PORT}`);
