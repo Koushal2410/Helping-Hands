@@ -40,8 +40,8 @@ test('payment routes fail closed; public record cannot create paid donations', a
     assert.equal((await post(url, '/payments/create-order', {amount: 'oops', donationType:'money', donorName:'Test', donorEmail:'test@example.invalid'})).status, 400);
     assert.equal((await post(url, '/payments/verify', {razorpay_order_id:'order_demo_123', razorpay_payment_id:'pay_demo_123'})).status, 400);
     assert.equal((await post(url, '/payments/verify', {razorpay_order_id:'order_A', razorpay_payment_id:'pay_A'})).status, 503);
-    assert.equal((await post(url, '/donations/record', {type:'money', amount:20, paymentId:'pay_A', donorName:'Test', donorEmail:'test@example.invalid'})).status, 400);
-    assert.equal((await post(url, '/donations/record', {type:'blood', amount:0, donorName:'Test', donorEmail:'test@example.invalid'})).status, 400);
+    assert.equal((await post(url, '/donations/record', {type:'money', amount:20, paymentId:'pay_A', donorName:'Test', donorEmail:'test@example.invalid'})).status, 401);
+    assert.equal((await post(url, '/donations/record', {type:'blood', amount:0, donorName:'Test', donorEmail:'test@example.invalid'})).status, 401);
     assert.equal((await fetch(url + '/donations')).status, 401);
     assert.equal((await fetch(url + '/donations/messages')).status, 401);
   } finally { server.close(); }
@@ -94,3 +94,4 @@ test('captured gateway payment is persisted once, and test payments stay separat
     assert.equal((await hook(valid)).status,200); assert.equal(writes,1);
   } finally { server.close(); delete process.env.RAZORPAY_KEY_ID; delete process.env.RAZORPAY_KEY_SECRET; delete process.env.RAZORPAY_WEBHOOK_SECRET; }
 });
+

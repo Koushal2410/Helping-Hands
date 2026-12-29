@@ -4,6 +4,8 @@ import { Heart, Droplets, Utensils, Shirt, CreditCard, Calendar, Award, Trending
 import { Link } from 'react-router-dom';
 import { authRequest, useAuth } from '../context/AuthContext';
 import { CardSkeleton } from '../components/Skeleton';
+import { MyEvents, formatEventDate } from '../components/EventManagement';
+import { fulfillmentLabel } from '../components/DonationTracking';
 import { VolunteerAssignmentCenter } from '../components/AssignmentCenter';
 
 const typeIcon = { Blood: Droplets, Food: Utensils, Clothes: Shirt, Money: CreditCard };
@@ -31,7 +33,7 @@ export default function Dashboard() {
 
   const totalAmount = donations.filter(d => d.status === 'paid' && d.amount > 0).reduce((sum, d) => sum + d.amount, 0);
   const exportHistory = () => {
-    const rows = [['Date','Type','Amount INR','Status'], ...donations.map(d => [new Date(d.createdAt).toISOString(), d.type, d.amount, d.status])];
+    const rows = [['Date','Type','Amount INR','Status','Collection status'], ...donations.map(d => [new Date(d.createdAt).toISOString(), d.type, d.amount, d.status, d.status==='requested'?fulfillmentLabel(d.fulfillmentStatus):''])];
     const csv = rows.map(row => row.map(v => '"' + String(v ?? '').replace(/"/g, '""') + '"').join(',')).join('\n');
     const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
     const link = document.createElement('a'); link.href = url; link.download = 'helping-hands-donations.csv'; link.click(); setTimeout(() => URL.revokeObjectURL(url), 1000);
@@ -53,11 +55,12 @@ export default function Dashboard() {
           <h1 className="font-display text-4xl font-bold text-gray-900 dark:text-white mb-2">My Dashboard</h1>
           <p className="text-gray-500 dark:text-gray-400">Signed in as {user.name} · {user.role}. Track your donations, participation, and impact.</p>
           <Link to="/account-security" className="inline-block text-crimson-500 text-sm mt-3 hover:underline">Account security / Change password</Link>
-          {verificationRequired && <p className="mt-3 text-sm text-gray-600 dark:text-gray-300">For privacy, confirm ownership of your email using <Link className="text-crimson-500 underline" to="/forgot-password">password recovery</Link> before viewing historical donations.</p>}
+          {verificationRequired && <p className="mt-3 text-sm text-gray-600 dark:text-gray-300">Older guest donations require a verified email. Signed-in collection requests are visible immediately.</p>}
           {historyError && <p role="alert" className="mt-3 text-sm text-red-500">Donation history could not load: {historyError}</p>}
         </motion.div>
 
         {user.role !== 'admin' && <VolunteerAssignmentCenter role={user.role}/>}
+        <MyEvents/>
         {/* Summary Cards */}
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-5 mb-10">
           {loading ? Array.from({ length: 4 }).map((_, i) => <CardSkeleton key={i} />) :
@@ -106,11 +109,11 @@ export default function Dashboard() {
                         </div>
                         <div className="flex-1 min-w-0">
                           <p className="font-medium text-gray-900 dark:text-white text-sm">{d.type} Donation</p>
-                          <p className="text-xs text-gray-400">{new Date(d.createdAt).toLocaleDateString('en-IN', { dateStyle: 'medium' })}</p>
+                          <p className="text-xs text-gray-400">{new Date(d.createdAt).toLocaleDateString('en-IN', { dateStyle: 'medium' })}</p>{d.status==='requested' && <div className="text-xs text-gray-500 mt-1 break-words">{d.receiptId}{d.scheduledFor&&<p>Appointment: {formatEventDate(d.scheduledFor)} IST</p>}{d.requestDetails&&<p>{d.requestDetails}</p>}</div>}
                         </div>
                         <div className="text-right shrink-0">
                           {d.amount > 0 && <p className="font-semibold text-gray-900 dark:text-white">₹{d.amount.toLocaleString()}</p>}
-                          <span className="text-xs px-2 py-0.5 bg-green-100 dark:bg-green-950 text-green-600 dark:text-green-400 rounded-full">{d.status === 'test_paid' ? 'Test payment' : d.status === 'requested' ? 'Request pending' : 'Paid'}</span>
+                          <span className="text-xs px-2 py-0.5 bg-green-100 dark:bg-green-950 text-green-600 dark:text-green-400 rounded-full">{d.status === 'test_paid' ? 'Test payment' : d.status === 'requested' ? fulfillmentLabel(d.fulfillmentStatus) : 'Paid'}</span>
                         </div>
                       </motion.div>
                     );

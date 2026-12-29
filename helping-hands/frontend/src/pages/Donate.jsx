@@ -5,29 +5,36 @@ import toast from 'react-hot-toast';
 import { usePayment } from '../hooks/usePayment';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { recordDonation, getPaymentStatus } from '../utils/api';
+import { useAuth } from '../context/AuthContext';
+import { Link } from 'react-router-dom';
 
 const categories = [
   {
     id: 'blood', icon: Droplets, label: 'Blood Donation', color: 'from-red-500 to-crimson-600',
     badge: 'bg-red-100 text-red-700 dark:bg-red-950 dark:text-red-400',
-    desc: 'Donate blood and save up to 3 lives. We organize camps every weekend.',
+    desc: 'Offer to donate blood and coordinate with an authorized collection service.',
     amountNeeded: false,
-    details: ['Free health checkup included', 'Certificate of donation', 'Snacks & refreshments provided', 'Camp locations across 12 cities'],
+    details: ['Submit an offer and share your availability', 'Our team coordinates with an authorized blood collection service', 'Track your request in your dashboard'],
   },
   {
-    id: 'food', icon: Utensils, label: 'Food Donation', color: 'from-amber-500 to-orange-500',
+    id: 'food', icon: Utensils, label: 'Fund Food Programs', color: 'from-amber-500 to-orange-500',
     badge: 'bg-amber-100 text-amber-700 dark:bg-amber-950 dark:text-amber-400',
-    desc: 'Partner with hotels to redirect surplus food or fund meal programs.',
+    desc: 'Support meal programs through secure online donations.',
     amountNeeded: true,
     presets: [100, 250, 500, 1000],
-    details: ['₹100 feeds 2 people for a day', 'Hotel surplus food collection', 'Direct delivery to shelters', 'Monthly reports sent'],
+    details: ['Fund meal programs', 'Secure Razorpay checkout', 'Verified donation acknowledgement'],
+  },
+  {
+    id: 'food-collection', icon: Utensils, label: 'Offer Food', color: 'from-amber-500 to-orange-500',
+    desc: 'Offer food for collection; the team will confirm suitability and coordination.',
+    amountNeeded: false, details: ['Describe available food or supplies', 'Wait for confirmed collection arrangements', 'Track your request in your dashboard'],
   },
   {
     id: 'clothes', icon: Shirt, label: 'Clothes Donation', color: 'from-ocean-500 to-blue-600',
     badge: 'bg-blue-100 text-blue-700 dark:bg-blue-950 dark:text-blue-400',
     desc: 'Donate gently used or new clothes for distribution to underprivileged communities.',
     amountNeeded: false,
-    details: ['Schedule a pickup from your home', 'All seasons accepted', 'Clean & sorted before distribution', 'Donation request acknowledgement'],
+    details: ['Describe available clothing', 'Coordinate collection with the team', 'Track your request in your dashboard'],
   },
   {
     id: 'money', icon: CreditCard, label: 'Monetary Donation', color: 'from-purple-500 to-violet-600',
@@ -41,11 +48,13 @@ const categories = [
 
 export default function Donate() {
   const [params] = useSearchParams();
+  const {user,checking} = useAuth();
   const [selected, setSelected] = useState(params.get('type') === 'food' ? 'food' : 'blood');
   const [amount, setAmount] = useState('');
   const [customAmount, setCustomAmount] = useState('');
   const [step, setStep] = useState(1); // 1=select, 2=details, 3=payment
-  const [form, setForm] = useState({ name: '', email: '', phone: '', address: '' });
+  const [form, setForm] = useState({ name: '', email: '', phone: '', address: '', requestDetails:'' });
+  const requestRef = useRef(null);
   const { initiatePayment, retryVerification, loading, pending } = usePayment();
   const [submitting, setSubmitting] = useState(false);
   const submitLock = useRef(false);
@@ -54,13 +63,17 @@ export default function Donate() {
   const navigate = useNavigate();
 
   const cat = categories.find(c => c.id === selected);
+  useEffect(()=>{if(!cat.amountNeeded&&user)setForm(p=>({...p,name:user.name,email:user.email,phone:p.phone||user.phone||''}));},[user?.id,selected]);
+  const canContinue=cat.amountNeeded||(!checking&&!!user);
+
 
   const handlePreset = (val) => { setAmount(val); setCustomAmount(''); };
 
   const validAmount = value => /^\d{1,7}(\.\d{1,2})?$/.test(String(value)) && Number(value) >= 1 && Number(value) <= 1000000;
   const handleNext = () => {
+    if (!canContinue) { toast.error('Sign in to track your collection request.'); return; }
     if (!form.name.trim() || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email.trim())) { toast.error('Please enter a valid name and email'); return; }
-    if (!cat.amountNeeded && (!form.phone.trim() || !form.address.trim())) { toast.error('Please enter your phone number and city/area'); return; }
+    if (!cat.amountNeeded && (!form.phone.trim() || !form.address.trim() || !form.requestDetails.trim())) { toast.error('Please enter your phone, city/area and collection details'); return; }
     if (cat.amountNeeded && !validAmount(customAmount || amount)) { toast.error('Enter a valid amount from ₹1 to ₹10,00,000'); return; }
     setStep(3);
   };
@@ -70,11 +83,16 @@ export default function Donate() {
     const finalAmount = cat.amountNeeded ? (customAmount || amount) : 0;
     if (cat.amountNeeded && !validAmount(finalAmount)) { toast.error('Enter a valid donation amount'); return; }
     if (!cat.amountNeeded) {
+      if(!user){toast.error('Sign in to submit your collection request.');return;}
       submitLock.current = true;
       setSubmitting(true);
       try {
-        const data = await recordDonation({ type: cat.id, amount: 0, donorName: form.name, donorEmail: form.email, phone: form.phone, address: form.address });
+        const body = { type: cat.id==='food-collection'?'food':cat.id, amount:0, phone:form.phone, address:form.address, requestDetails:form.requestDetails };
+        const signature=JSON.stringify(body);
+        if(requestRef.current?.signature!==signature)requestRef.current={signature,id:crypto.randomUUID()};
+        const data=await recordDonation({...body, requestId:requestRef.current.id});
         if (!data.success) throw new Error(data.message || 'Request could not be saved.');
+        requestRef.current=null;
         toast.success('Donation request received.');
         completed(data);
       } catch (error) { toast.error(error.message); }
@@ -94,7 +112,7 @@ export default function Donate() {
           <p className="section-subtitle mx-auto">Every contribution, big or small, transforms lives across India.</p>
           {pending && <div role="alert" className="glass-card p-4 mt-5 text-amber-600">A previous payment needs verification. Do not pay again. <button disabled={loading} className="btn-primary ml-2" onClick={() => retryVerification(completed)}>Retry verification</button></div>}
           {paymentStatus?.mode === 'test' && <p role="status" className="mt-3 text-sm text-amber-600">Online checkout is in test mode; no real donation will be collected.</p>}
-          {paymentStatus && !paymentStatus.configured && <p role="status" className="mt-3 text-sm text-amber-600">Online payments are currently unavailable. Blood and clothes donation requests are still available.</p>}
+          {paymentStatus && !paymentStatus.configured && <p role="status" className="mt-3 text-sm text-amber-600">Online payments are currently unavailable. Blood, food and clothes collection requests are still available.</p>}
         </motion.div>
 
         {/* Steps */}
@@ -115,7 +133,7 @@ export default function Donate() {
         <AnimatePresence mode="wait">
           {step === 1 && (
             <motion.div key="step1" initial={{ opacity: 0, x: -20 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: 20 }}>
-              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-5 mb-10">
+              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-5 mb-10">
                 {categories.map((c) => (
                   <motion.button
                     key={c.id}
@@ -176,9 +194,7 @@ export default function Donate() {
                   </div>
 
                   <div className="mt-6 flex justify-end">
-                    <button onClick={() => setStep(2)} className="btn-primary flex items-center gap-2">
-                      Continue <CheckCircle className="w-4 h-4" />
-                    </button>
+                    {!canContinue ? <div className="flex flex-col sm:flex-row gap-3 items-center"><p className="text-sm text-gray-500">{checking?'Checking session…':'Sign in to submit and track an in-kind request.'}</p>{!checking&&<Link to="/login" className="btn-primary">Sign in</Link>}</div> : <button onClick={() => setStep(2)} className="btn-primary flex items-center gap-2">Continue <CheckCircle className="w-4 h-4" /></button>}
                   </div>
                 </motion.div>
               </AnimatePresence>
@@ -202,6 +218,7 @@ export default function Donate() {
                         <f.icon className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" />
                         <input
                           type={f.type}
+                          readOnly={!cat.amountNeeded && ['name','email'].includes(f.key)}
                           placeholder={f.placeholder}
                           value={form[f.key]}
                           onChange={e => setForm(p => ({ ...p, [f.key]: e.target.value }))}
@@ -210,6 +227,7 @@ export default function Donate() {
                       </div>
                     </div>
                   ))}
+                  {!cat.amountNeeded&&<div><label htmlFor="request-details" className="block text-sm font-medium mb-1">Collection details / availability</label><textarea id="request-details" required rows={3} maxLength={800} value={form.requestDetails} onChange={e=>setForm(p=>({...p,requestDetails:e.target.value}))} className="input-field" placeholder={selected==='blood'?'General availability only. Do not include medical information.':'Describe the type, quantity and availability of items or food.'}/><p className="text-xs text-gray-500 mt-1">Collection is not confirmed until our team arranges an appointment. Do not include private medical or beneficiary information.</p></div>}
                 </div>
                 <div className="flex gap-3 mt-8">
                   <button onClick={() => setStep(1)} className="btn-ghost flex-1">Back</button>
@@ -239,6 +257,7 @@ export default function Donate() {
                   <div className="flex justify-between py-2 border-b border-gray-100 dark:border-gray-800">
                     <span className="text-gray-500">Email</span><span className="font-medium dark:text-white">{form.email}</span>
                   </div>
+                  {!cat.amountNeeded&&<div className="py-2 border-b border-gray-100 dark:border-gray-800"><span className="text-gray-500">Collection details</span><p className="whitespace-pre-wrap break-words mt-1">{form.requestDetails}</p></div>}
                   {cat.amountNeeded && (
                     <div className="flex justify-between py-2 border-b border-gray-100 dark:border-gray-800">
                       <span className="text-gray-500">Amount</span>

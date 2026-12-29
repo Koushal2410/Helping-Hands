@@ -2,6 +2,7 @@ const express = require('express');
 const Razorpay = require('razorpay');
 const crypto = require('node:crypto');
 const { Donation, Volunteer } = require('../models/records');
+const { Event } = require('../models/event');
 const { amountPaise, donationType, donorDetails, validSignature, matchesPayment, receipt } = require('../services/paymentIntegrity');
 const router = express.Router();
 const mode = () => process.env.RAZORPAY_KEY_SECRET && /^rzp_(test|live)_[A-Za-z0-9]+$/.test(process.env.RAZORPAY_KEY_ID || '') ? process.env.RAZORPAY_KEY_ID.split('_')[1] : null;
@@ -84,12 +85,15 @@ router.post('/webhook', wrap(async (req, res) => {
 }));
 
 router.get('/donations-stats', wrap(async (req, res) => {
-  const [sum, requests, volunteers] = await Promise.all([
+  const [sum, requests, volunteers, upcomingEvents, completedEvents, completedCollections] = await Promise.all([
     Donation.aggregate([{ $match: { status: 'paid', gatewayMode: 'live' } }, { $group: { _id: null, totalDonations: { $sum: 1 }, totalPaise: { $sum: '$amountPaise' } } }]),
     Donation.countDocuments({ status: 'requested' }),
-    Volunteer.countDocuments({ status: 'approved' })
+    Volunteer.countDocuments({ status: 'approved' }),
+    Event.countDocuments({status:'published',startsAt:{$gt:new Date()}}),
+    Event.countDocuments({status:'completed'}),
+    Donation.countDocuments({status:'requested',fulfillmentStatus:'completed'})
   ]);
-  res.json({ success: true, stats: { totalDonations: sum[0]?.totalDonations || 0, totalAmount: (sum[0]?.totalPaise || 0) / 100, requests, volunteers } });
+  res.json({ success: true, stats: { totalDonations: sum[0]?.totalDonations || 0, totalAmount: (sum[0]?.totalPaise || 0) / 100, requests, volunteers, upcomingEvents, completedEvents, completedCollections } });
 }));
 router.use((error, req, res, next) => {
   console.error('Payment request failed:', error.name, error.code || error.statusCode || '');

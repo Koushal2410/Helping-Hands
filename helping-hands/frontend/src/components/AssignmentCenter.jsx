@@ -12,7 +12,7 @@ async function assignmentApi(path, method = 'GET', body) {
   if (!response.ok || !result.success) throw new Error(result.message || 'Assignment request failed.');
   return result;
 }
-const empty = { applicationId: '', kind: 'task', category: 'food', title: '', description: '', location: '', urgency: 'medium' };
+const empty = { applicationId: '', eventId:'', kind: 'task', category: 'food', title: '', description: '', location: '', urgency: 'medium' };
 const categoryLabels = { blood: 'Blood', food: 'Food', clothes: 'Clothes', other: 'Other' };
 const statusClasses = {
   pending: 'bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300',
@@ -35,7 +35,7 @@ function Entry({ row, admin = false, working, onAction }) {
           <span className={urgencyClasses[row.urgency] + ' capitalize'}>{row.urgency} priority</span>
         </div>
         <h3 className="font-semibold text-lg mt-1 break-words">{row.title}</h3>
-        {admin && <p className="text-sm text-gray-500">Assigned to {row.volunteerName}</p>}
+        {admin && <p className="text-sm text-gray-500">Assigned to {row.volunteerName}</p>}{row.eventTitle && <p className="text-xs text-ocean-500">Event: {row.eventTitle}</p>}
       </div>
       <span className={'rounded-full px-3 py-1 text-xs font-medium capitalize ' + (statusClasses[row.status] || '')}>{row.status}</span>
     </div>
@@ -58,7 +58,7 @@ function Entry({ row, admin = false, working, onAction }) {
   </article>;
 }
 
-export function AdminAssignmentCenter({ applicationRows }) {
+export function AdminAssignmentCenter({ applicationRows, events = [] }) {
   const [form,setForm] = useState(empty);
   const [eligible,setEligible] = useState([]);
   const [rows,setRows] = useState([]);
@@ -86,7 +86,7 @@ export function AdminAssignmentCenter({ applicationRows }) {
   }, []);
   useEffect(()=>{load();},[load]);
   useEffect(()=>{search('');setQuery('');},[applicationRows,search]);
-  const update = e => setForm(prev=>({...prev,[e.target.name]:e.target.value}));
+  const update = e => setForm(prev=>({...prev,[e.target.name]:e.target.value,...(e.target.name==='kind'&&e.target.value==='emergency'?{eventId:''}:{})}));
   async function submit(e) {
     e.preventDefault(); setError(''); setNotice('');
     if (!form.applicationId || sending) return;
@@ -96,7 +96,7 @@ export function AdminAssignmentCenter({ applicationRows }) {
     try {
       const data = await assignmentApi('/','POST',{...form,requestId:requestRef.current.id});
       setRows(prev => [data.assignment,...prev.filter(r=>r.id!==data.assignment.id)].slice(0,100));
-      setNotice(form.kind==='emergency'?'Emergency alert saved to the selected volunteer’s in-app inbox.':'Task assigned to the selected volunteer.');
+      setNotice(data.assignment.status==='cancelled'?'The event was cancelled; this task is closed.':form.kind==='emergency'?'Emergency alert saved to the selected volunteer’s in-app inbox.':'Task assigned to the selected volunteer.');
       setForm(empty); requestRef.current = null;
     } catch(e) { setError(e.message); }
     finally { setSending(false); }
@@ -129,6 +129,7 @@ export function AdminAssignmentCenter({ applicationRows }) {
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
         <div><label htmlFor="assignment-volunteer" className="block text-sm font-medium mb-1">Recipient</label><select id="assignment-volunteer" name="applicationId" className="input-field" value={form.applicationId} onChange={update} required><option value="">Select volunteer</option>{eligible.map(v=><option key={v.id} value={v.id}>{v.name} · {v.location} · {v.email}</option>)}</select></div>
         <div><label htmlFor="assignment-kind" className="block text-sm font-medium mb-1">Type</label><select id="assignment-kind" name="kind" className="input-field" value={form.kind} onChange={update}><option value="task">Task assignment</option><option value="emergency">Emergency alert</option></select></div>
+        {form.kind==='task' && <div><label htmlFor="assignment-event" className="block text-sm font-medium mb-1">Link to an event (optional)</label><select id="assignment-event" name="eventId" className="input-field" value={form.eventId} onChange={update}><option value="">Standalone task</option>{events.filter(e=>['upcoming','ongoing'].includes(e.status)).map(e=><option key={e.id} value={e.id}>{e.title}</option>)}</select></div>}
         <div><label htmlFor="assignment-category" className="block text-sm font-medium mb-1">Category</label><select id="assignment-category" name="category" className="input-field" value={form.category} onChange={update}>{Object.entries(categoryLabels).map(([id,label])=><option key={id} value={id}>{label}</option>)}</select></div>
         <div><label htmlFor="assignment-urgency" className="block text-sm font-medium mb-1">Priority</label><select id="assignment-urgency" name="urgency" className="input-field" value={form.urgency} onChange={update}><option value="low">Low</option><option value="medium">Medium</option><option value="high">High</option></select></div>
         <div><label htmlFor="assignment-title" className="block text-sm font-medium mb-1">Title</label><input id="assignment-title" name="title" className="input-field" required maxLength={120} value={form.title} onChange={update} placeholder="Food distribution assistance"/></div>

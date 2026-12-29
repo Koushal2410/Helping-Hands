@@ -1,4 +1,4 @@
-import { Component, useMemo, useRef, Suspense } from 'react';
+import { Component, useMemo, useRef, Suspense, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { motion, useReducedMotion } from 'framer-motion';
 import { Canvas, useFrame } from '@react-three/fiber';
@@ -6,6 +6,7 @@ import { Float, Environment, Lightformer } from '@react-three/drei';
 import { Shape, ExtrudeGeometry } from 'three';
 import { ArrowRight, Heart, Users, Droplets, Utensils, Shirt, ChevronDown, Shield, Zap, Globe } from 'lucide-react';
 import StatsCounter from '../components/StatsCounter';
+import { getStats } from '../utils/api';
 
 // Sculpted, bevelled 3D heart. A procedural studio environment gives the
 // material soft highlights and reflections without external textures or assets.
@@ -112,17 +113,19 @@ const programs = [
   { icon: Droplets, title: 'Blood Donation', desc: 'Organize and participate in life-saving blood donation camps across the city.', color: 'from-red-500 to-crimson-600', link: '/donate' },
   { icon: Utensils, title: 'Food Donation', desc: 'Partner with hotels to redirect surplus food to shelters and those in need.', color: 'from-amber-500 to-orange-500', link: '/donate' },
   { icon: Shirt, title: 'Clothes Donation', desc: 'Collect and distribute clothes to underprivileged communities seasonally.', color: 'from-ocean-500 to-blue-600', link: '/donate' },
-  { icon: Users, title: 'Volunteer Programs', desc: 'Join our network of 800+ volunteers making an impact every weekend.', color: 'from-purple-500 to-violet-600', link: '/volunteer' },
+  { icon: Users, title: 'Volunteer Programs', desc: 'Apply to volunteer and help coordinate social-service programs.', color: 'from-purple-500 to-violet-600', link: '/volunteer' },
 ];
 
 const whyUs = [
-  { icon: Shield, title: 'Verified & Trusted', desc: 'Registered NGO with transparent fund utilization and audit reports.' },
-  { icon: Zap, title: 'Instant Impact', desc: 'Your donation reaches beneficiaries within 24 hours of contribution.' },
-  { icon: Globe, title: 'Pan-India Reach', desc: 'Operating across 12 cities with 50+ partner organizations.' },
+  { icon: Shield, title: 'Verified records', desc: 'Payment acknowledgements and collection records are stored for review.' },
+  { icon: Zap, title: 'Track your contribution', desc: 'Signed-in donors can follow their collection requests and appointments.' },
+  { icon: Globe, title: 'Community programs', desc: 'Find published events and register to participate.' },
 ];
 
 export default function Home() {
   const reduceMotion = useReducedMotion();
+  const [stats,setStats] = useState(null);
+  useEffect(()=>{let active=true;getStats().then(d=>{if(active&&d.success)setStats(d.stats);}).catch(()=>{});return()=>{active=false;};},[]);
   return (
     <div className="hh-home overflow-hidden">
       {/* HERO */}
@@ -136,7 +139,7 @@ export default function Home() {
             className="hh-hero-content"
           >
             <div className="hh-hero-impact">
-              <Heart size={15} fill="currentColor" /> 2,847+ Lives Changed This Year
+              <Heart size={15} fill="currentColor" /> Community service, together
             </div>
             <h1 className="hh-hero-heading">
               Every Act of<br className="hh-wide-break" /> <span>Kindness</span><br /> Creates a Ripple
@@ -153,8 +156,8 @@ export default function Home() {
               </Link>
             </div>
             <div className="hh-hero-trust">
-              <span><Shield className="w-4 h-4" /> Registered NGO</span>
-              <span>🏆 Award-winning 2024</span>
+              <span><Shield className="w-4 h-4" /> Verified payment records</span>
+              <span>Volunteer coordination</span>
               <span>🔒 Secure Payments</span>
             </div>
           </motion.div>
@@ -215,9 +218,9 @@ export default function Home() {
               viewport={{ once: true }}
             >
               <span className="text-ocean-500 font-semibold text-sm uppercase tracking-widest">Why Choose Us</span>
-              <h2 className="section-title mt-3 mb-6">Trusted by Thousands Across India</h2>
+              <h2 className="section-title mt-3 mb-6">Built for transparent community service</h2>
               <p className="text-gray-500 dark:text-gray-400 mb-8 leading-relaxed">
-                We're not just an NGO — we're a movement. Every rupee donated, every unit of blood given, every meal shared creates a chain reaction of positive change.
+                Every contribution matters. Helping Hands connects donors, volunteers and community programs with trackable requests and published events.
               </p>
               <div className="space-y-6">
                 {whyUs.map((w, i) => (
@@ -246,10 +249,10 @@ export default function Home() {
             >
               <div className="grid grid-cols-2 gap-4">
                 {[
-                  { label: 'Cities Active', value: '12', color: 'bg-crimson-500' },
-                  { label: 'Partner Hotels', value: '48', color: 'bg-ocean-500' },
-                  { label: 'Events/Year', value: '200+', color: 'bg-amber-500' },
-                  { label: 'Satisfaction', value: '98%', color: 'bg-green-500' },
+                  { label: 'Upcoming events', value: stats?.upcomingEvents ?? '—', color: 'bg-crimson-500' },
+                  { label: 'Approved volunteers', value: stats?.volunteers ?? '—', color: 'bg-ocean-500' },
+                  { label: 'Completed events', value: stats?.completedEvents ?? '—', color: 'bg-amber-500' },
+                  { label: 'Completed collections', value: stats?.completedCollections ?? '—', color: 'bg-green-500' },
                 ].map((item, i) => (
                   <motion.div
                     key={item.label}
