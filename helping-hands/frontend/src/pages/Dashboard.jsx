@@ -4,6 +4,7 @@ import { Heart, Droplets, Utensils, Shirt, CreditCard, Calendar, Award, Trending
 import { Link } from 'react-router-dom';
 import { authRequest, useAuth } from '../context/AuthContext';
 import { CardSkeleton } from '../components/Skeleton';
+import { VolunteerAssignmentCenter } from '../components/AssignmentCenter';
 
 const typeIcon = { Blood: Droplets, Food: Utensils, Clothes: Shirt, Money: CreditCard };
 const typeColor = {
@@ -56,6 +57,7 @@ export default function Dashboard() {
           {historyError && <p role="alert" className="mt-3 text-sm text-red-500">Donation history could not load: {historyError}</p>}
         </motion.div>
 
+        {user.role !== 'admin' && <VolunteerAssignmentCenter role={user.role}/>}
         {/* Summary Cards */}
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-5 mb-10">
           {loading ? Array.from({ length: 4 }).map((_, i) => <CardSkeleton key={i} />) :

@@ -22,6 +22,7 @@ donationSchema.index({ razorpayPaymentId: 1 }, { unique: true, sparse: true });
 donationSchema.index({ donorEmail: 1, status: 1, createdAt: -1 });
 donationSchema.index({ status: 1, gatewayMode: 1 });
 const volunteerSchema = new Schema({
+  accountId: { type: Schema.Types.ObjectId, immutable: true },
   name: text(120, true),
   email: { ...text(254, true), lowercase: true, unique: true },
   phone: text(30, true),
@@ -33,6 +34,7 @@ const volunteerSchema = new Schema({
   reviewedAt: Date,
   reviewedBy: { type: Schema.Types.ObjectId, select: false }
 }, { timestamps: true, collection: 'hhvolunteerregistrations' });
+volunteerSchema.index({ accountId: 1 }, { unique: true, sparse: true });
 const contactSchema = new Schema({
   name: text(120, true), email: { ...text(254, true), lowercase: true },
   subject: text(200), message: text(5000, true)
