@@ -27,7 +27,7 @@ test('volunteer applications persist as pending; only an authenticated admin can
   t.mock.method(Session, 'findOne', async query => query.digest === digest(adminCookie)
     ? {accountId:adminId, version:0} : query.digest === digest(userCookie) ? {accountId:donorId, version:0} : null);
   t.mock.method(Account, 'findById', async id => id === adminId
-    ? {_id:adminId,role:'admin',email:'admin@example.invalid',sessionVersion:0} : {_id:donorId,role:'user',email:'user@example.invalid',sessionVersion:0});
+    ? {_id:adminId,role:'admin',email:'admin@example.invalid',sessionVersion:0} : {_id:donorId,role:'user',email:'user@example.invalid',name:'QA applicant',sessionVersion:0});
   const app = express(); app.use(express.json()); app.use('/volunteers', require('../routes/volunteers'));
   const server = app.listen(0);
   await new Promise(resolve => server.once('listening', resolve));
@@ -37,10 +37,13 @@ test('volunteer applications persist as pending; only an authenticated admin can
     return {status:r.status, data:await r.json()};
   };
   try {
-    assert.equal((await request('/register','POST',{name:'Test'})).status,400);
-    const applied = await request('/register','POST',{name:'QA applicant',email:'qa@example.invalid',phone:'9999999999',location:'Test',availability:'flexible'});
+    assert.equal((await request('/register','POST',{name:'Test'})).status,401);
+    assert.equal((await request('/register','POST',{name:'Test'},userCookie)).status,400);
+    const applied = await request('/register','POST',{name:'QA applicant',email:'qa@example.invalid',phone:'9999999999',location:'Test',availability:'flexible'},userCookie);
     assert.equal(applied.status,201);
     assert.equal(row.status,'pending');
+    assert.equal(row.accountId,donorId);
+    assert.equal(row.email,'user@example.invalid');
     assert.equal((await (await fetch(base+'/count')).json()).count,0);
     const patch = '/'+volunteerId+'/review';
     assert.equal((await request(patch,'PATCH',{status:'approved'})).status,401);
