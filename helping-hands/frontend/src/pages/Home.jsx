@@ -1,104 +1,111 @@
-import { useRef, useEffect, Suspense } from 'react';
+import { Component, useMemo, useRef, Suspense } from 'react';
 import { Link } from 'react-router-dom';
-import { motion, useScroll, useTransform } from 'framer-motion';
+import { motion, useReducedMotion } from 'framer-motion';
 import { Canvas, useFrame } from '@react-three/fiber';
-import { Sphere, MeshDistortMaterial, Float, Stars } from '@react-three/drei';
+import { Float, Environment, Lightformer } from '@react-three/drei';
+import { Shape, ExtrudeGeometry } from 'three';
 import { ArrowRight, Heart, Users, Droplets, Utensils, Shirt, ChevronDown, Shield, Zap, Globe } from 'lucide-react';
 import StatsCounter from '../components/StatsCounter';
 
-// 3D Animated Sphere
-function AnimatedSphere() {
-  return (
-    <Float speed={2} rotationIntensity={0.5} floatIntensity={1}>
-      <Sphere args={[1.6, 100, 200]} scale={1}>
-        <MeshDistortMaterial
-          color="#e11d48"
-          attach="material"
-          distort={0.4}
-          speed={2}
-          roughness={0.1}
-          metalness={0.3}
-          transparent
-          opacity={0.85}
-        />
-      </Sphere>
-    </Float>
-  );
-}
+// Sculpted, bevelled 3D heart. A procedural studio environment gives the
+// material soft highlights and reflections without external textures or assets.
+function HeartSculpture({ still }) {
+  const group = useRef();
+  const geometry = useMemo(() => {
+    const shape = new Shape();
+    shape.moveTo(0, 0.56);
+    shape.bezierCurveTo(-0.62, 1.38, -1.46, 1.1, -1.42, 0.27);
+    shape.bezierCurveTo(-1.38, -0.39, -0.5, -0.86, 0, -1.36);
+    shape.bezierCurveTo(0.5, -0.86, 1.38, -0.39, 1.42, 0.27);
+    shape.bezierCurveTo(1.46, 1.1, 0.62, 1.38, 0, 0.56);
+    const meshGeometry = new ExtrudeGeometry(shape, {
+      depth: 0.38, bevelEnabled: true, bevelThickness: 0.18,
+      bevelSize: 0.17, bevelSegments: 10, curveSegments: 40, steps: 1
+    });
+    meshGeometry.center();
+    return meshGeometry;
+  }, []);
 
-function InnerSphere() {
-  const meshRef = useRef();
   useFrame((state) => {
-    if (meshRef.current) {
-      meshRef.current.rotation.x = state.clock.elapsedTime * 0.2;
-      meshRef.current.rotation.y = state.clock.elapsedTime * 0.3;
+    if (group.current && !still) {
+      const t = state.clock.elapsedTime;
+      group.current.rotation.y = -0.30 + Math.sin(t * 0.48) * 0.15;
+      group.current.rotation.z = -0.10 + Math.cos(t * 0.55) * 0.045;
     }
   });
+
   return (
-    <Float speed={3} rotationIntensity={1} floatIntensity={2}>
-      <Sphere ref={meshRef} args={[0.6, 64, 64]} position={[2.5, 1, -1]}>
-        <MeshDistortMaterial color="#3b82f6" distort={0.5} speed={3} roughness={0} metalness={0.5} transparent opacity={0.7} />
-      </Sphere>
+    <Float speed={still ? 0 : 1.35} rotationIntensity={0.12} floatIntensity={still ? 0 : 0.37}>
+      <group ref={group} rotation={[0.12, -0.30, -0.10]}>
+        <mesh geometry={geometry} scale={0.93}>
+          <meshPhysicalMaterial color="#f23262" metalness={0.28} roughness={0.19} clearcoat={1} clearcoatRoughness={0.085} envMapIntensity={1.3} />
+        </mesh>
+        <mesh position={[1.57, 0.88, -0.36]}>
+          <sphereGeometry args={[0.19, 32, 24]} />
+          <meshPhysicalMaterial color="#ffd4b7" metalness={0.2} roughness={0.16} clearcoat={1} />
+        </mesh>
+        <mesh position={[-1.47, -0.71, 0.19]}>
+          <sphereGeometry args={[0.13, 28, 24]} />
+          <meshPhysicalMaterial color="#a5c8ff" metalness={0.35} roughness={0.17} clearcoat={1} />
+        </mesh>
+      </group>
     </Float>
   );
 }
 
-function Scene() {
+function HeartScene({ still }) {
   return (
     <>
-      <ambientLight intensity={0.5} />
-      <directionalLight position={[10, 10, 5]} intensity={1} />
-      <pointLight position={[-10, -10, -10]} color="#3b82f6" intensity={0.5} />
-      <Stars radius={100} depth={50} count={3000} factor={4} saturation={0} fade speed={0.5} />
-      <AnimatedSphere />
-      <InnerSphere />
+      <ambientLight intensity={0.55} />
+      <directionalLight intensity={2.2} color="#ffe4dd" position={[4, 5, 4]} />
+      <pointLight intensity={7} color="#f998ae" position={[-3, 1, 3]} />
+      <pointLight intensity={8} color="#6ea3ff" position={[3, -1, -2]} />
+      <Environment resolution={128} frames={1}>
+        <Lightformer intensity={3.0} color="#ffffff" scale={[4, 2, 1]} position={[0, 3, 4]} />
+        <Lightformer intensity={2} color="#ffe2df" scale={[2, 5, 1]} position={[-4, 0, 2]} rotation={[0, Math.PI / 4, 0]} />
+        <Lightformer intensity={2.5} color="#7ca9ff" scale={[2, 3, 1]} position={[4, 1, -2]} rotation={[0, -Math.PI / 4, 0]} />
+        <Lightformer intensity={1.3} color="#fda4af" scale={[5, 1, 1]} position={[0, -3, 3]} rotation={[Math.PI / 2, 0, 0]} />
+      </Environment>
+      <HeartSculpture still={still} />
     </>
   );
 }
 
-// Floating particle canvas
-function ParticleBackground() {
-  const canvasRef = useRef();
-  useEffect(() => {
-    const canvas = canvasRef.current;
-    const ctx = canvas.getContext('2d');
-    let animFrame;
-    const particles = Array.from({ length: 60 }, () => ({
-      x: Math.random() * window.innerWidth,
-      y: Math.random() * window.innerHeight,
-      r: Math.random() * 2 + 0.5,
-      dx: (Math.random() - 0.5) * 0.4,
-      dy: (Math.random() - 0.5) * 0.4,
-      o: Math.random() * 0.5 + 0.1,
-      color: Math.random() > 0.5 ? '#e11d48' : '#3b82f6',
-    }));
+function HeartFallback() {
+  return <div className="hh-heart-fallback"><Heart strokeWidth={0.8} fill="#fb4b78" /></div>;
+}
 
-    const resize = () => {
-      canvas.width = window.innerWidth;
-      canvas.height = window.innerHeight;
-    };
-    resize();
-    window.addEventListener('resize', resize);
+class HeartBoundary extends Component {
+  state = { failed: false };
+  static getDerivedStateFromError() { return { failed: true }; }
+  render() { return this.state.failed ? <HeartFallback /> : this.props.children; }
+}
 
-    const draw = () => {
-      ctx.clearRect(0, 0, canvas.width, canvas.height);
-      particles.forEach(p => {
-        ctx.beginPath();
-        ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
-        ctx.fillStyle = p.color;
-        ctx.globalAlpha = p.o;
-        ctx.fill();
-        p.x += p.dx; p.y += p.dy;
-        if (p.x < 0 || p.x > canvas.width) p.dx *= -1;
-        if (p.y < 0 || p.y > canvas.height) p.dy *= -1;
-      });
-      ctx.globalAlpha = 1;
-      animFrame = requestAnimationFrame(draw);
-    };
-    draw();
-    return () => { cancelAnimationFrame(animFrame); window.removeEventListener('resize', resize); };
-  }, []);
-  return <canvas ref={canvasRef} className="absolute inset-0 w-full h-full pointer-events-none" />;
+function HeroArtwork() {
+  const still = useReducedMotion();
+  return (
+    <div className="hh-hero-art" aria-hidden="true">
+      <div className="hh-art-halo" />
+      <div className="hh-orbit hh-orbit-one" />
+      <div className="hh-orbit hh-orbit-two" />
+      <div className="hh-heart-shadow" />
+      <div className="hh-heart-stage">
+        <HeartBoundary>
+          <Canvas camera={{ position: [0, 0, 5.8], fov: 41 }} dpr={[1, 1.65]}
+            gl={{ antialias: true, alpha: true, powerPreference: 'low-power' }}
+            frameloop={still ? 'demand' : 'always'} fallback={<HeartFallback />}>
+            <Suspense fallback={null}><HeartScene still={still} /></Suspense>
+          </Canvas>
+        </HeartBoundary>
+      </div>
+      <div className="hh-art-token hh-token-blood"><Droplets /></div>
+      <div className="hh-art-token hh-token-food"><Utensils /></div>
+      <div className="hh-art-token hh-token-clothes"><Shirt /></div>
+      <div className="hh-art-token hh-token-volunteer"><Users /></div>
+      <div className="hh-art-pearl hh-pearl-one" />
+      <div className="hh-art-pearl hh-pearl-two" />
+    </div>
+  );
 }
 
 const programs = [
@@ -115,118 +122,52 @@ const whyUs = [
 ];
 
 export default function Home() {
-  const { scrollY } = useScroll();
-  const heroY = useTransform(scrollY, [0, 500], [0, 150]);
-  const heroOpacity = useTransform(scrollY, [0, 400], [1, 0]);
-
+  const reduceMotion = useReducedMotion();
   return (
-    <div className="overflow-hidden">
+    <div className="hh-home overflow-hidden">
       {/* HERO */}
-      <section className="relative min-h-screen flex items-center bg-gray-950 overflow-hidden">
-        <ParticleBackground />
-
-        {/* Gradient overlays */}
-        <div className="absolute inset-0 bg-gradient-to-br from-gray-950 via-gray-900 to-gray-950" />
-        <div className="absolute top-0 right-0 w-1/2 h-full opacity-30">
-          <div className="absolute top-1/4 right-1/4 w-96 h-96 bg-crimson-600 rounded-full blur-[120px]" />
-          <div className="absolute bottom-1/4 right-1/3 w-64 h-64 bg-ocean-600 rounded-full blur-[100px]" />
-        </div>
-
-        {/* 3D Canvas */}
-        <motion.div
-          style={{ y: heroY, opacity: heroOpacity }}
-          className="absolute top-0 right-0 w-full md:w-1/2 h-full pointer-events-none"
-        >
-          <Canvas camera={{ position: [0, 0, 5], fov: 60 }} className="!absolute inset-0">
-            <Suspense fallback={null}>
-              <Scene />
-            </Suspense>
-          </Canvas>
-        </motion.div>
-
-        {/* Hero Content */}
-        <div className="relative z-10 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-24 pb-20">
-          <div className="max-w-2xl">
-            <motion.div
-              initial={{ opacity: 0, y: 20 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.6 }}
-              className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-crimson-500/10 border border-crimson-500/20 text-crimson-400 text-sm font-medium mb-6"
-            >
-              <span className="w-2 h-2 bg-crimson-400 rounded-full animate-pulse" />
-              2,847+ Lives Changed This Year
-            </motion.div>
-
-            <motion.h1
-              initial={{ opacity: 0, y: 30 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.7, delay: 0.1 }}
-              className="font-display text-5xl md:text-7xl font-bold text-white leading-tight mb-6"
-            >
-              Every Act of{' '}
-              <span className="relative">
-                <span className="text-crimson-400">Kindness</span>
-                <svg className="absolute -bottom-2 left-0 w-full" viewBox="0 0 200 8" fill="none">
-                  <path d="M1 5.5C50 1.5 150 1.5 199 5.5" stroke="#e11d48" strokeWidth="2.5" strokeLinecap="round" />
-                </svg>
-              </span>{' '}
-              <br />Creates a Ripple
-            </motion.h1>
-
-            <motion.p
-              initial={{ opacity: 0, y: 20 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.7, delay: 0.2 }}
-              className="text-gray-400 text-lg md:text-xl leading-relaxed mb-10"
-            >
+      <section className="hh-hero">
+        <div className="hh-hero-sheen" aria-hidden="true" />
+        <div className="hh-hero-grid max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+          <motion.div
+            initial={reduceMotion ? false : { opacity: 0, y: 22 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.7, ease: 'easeOut' }}
+            className="hh-hero-content"
+          >
+            <div className="hh-hero-impact">
+              <Heart size={15} fill="currentColor" /> 2,847+ Lives Changed This Year
+            </div>
+            <h1 className="hh-hero-heading">
+              Every Act of<br className="hh-wide-break" /> <span>Kindness</span><br /> Creates a Ripple
+            </h1>
+            <p className="hh-hero-description">
               Helping Hands connects compassionate individuals with people in need through blood donation, food programs, and volunteer initiatives across India.
-            </motion.p>
-
-            <motion.div
-              initial={{ opacity: 0, y: 20 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.7, delay: 0.3 }}
-              className="flex flex-col sm:flex-row gap-4"
-            >
-              <Link to="/donate" className="btn-primary flex items-center justify-center gap-2 text-base py-4 px-8">
+            </p>
+            <div className="hh-hero-actions">
+              <Link to="/donate" className="btn-primary hh-hero-donate flex items-center justify-center gap-2">
                 <Heart className="w-5 h-5 fill-white" /> Donate Now
               </Link>
-              <Link to="/volunteer" className="btn-ghost border-gray-600 text-gray-300 hover:text-white hover:border-crimson-400 flex items-center justify-center gap-2 text-base py-4 px-8">
+              <Link to="/volunteer" className="btn-ghost hh-hero-volunteer flex items-center justify-center gap-2">
                 Become a Volunteer <ArrowRight className="w-4 h-4" />
               </Link>
-            </motion.div>
-
-            {/* Trust badges */}
-            <motion.div
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 1 }}
-              transition={{ delay: 0.6 }}
-              className="mt-12 flex flex-wrap items-center gap-5 text-sm text-gray-500"
-            >
-              <span className="flex items-center gap-1.5"><Shield className="w-4 h-4 text-green-400" /> Registered NGO</span>
-              <span className="w-1 h-1 bg-gray-700 rounded-full" />
-              <span className="flex items-center gap-1.5">🏆 Award-winning 2024</span>
-              <span className="w-1 h-1 bg-gray-700 rounded-full" />
-              <span className="flex items-center gap-1.5">🔒 Secure Payments</span>
-            </motion.div>
-          </div>
+            </div>
+            <div className="hh-hero-trust">
+              <span><Shield className="w-4 h-4" /> Registered NGO</span>
+              <span>🏆 Award-winning 2024</span>
+              <span>🔒 Secure Payments</span>
+            </div>
+          </motion.div>
+          <HeroArtwork />
         </div>
-
-        {/* Scroll indicator */}
-        <motion.div
-          animate={{ y: [0, 8, 0] }}
-          transition={{ repeat: Infinity, duration: 2 }}
-          className="absolute bottom-8 left-1/2 -translate-x-1/2 text-gray-500"
-        >
-          <ChevronDown className="w-6 h-6" />
-        </motion.div>
+        <div className="hh-scroll-cue" aria-hidden="true"><ChevronDown size={23} /></div>
       </section>
 
       {/* STATS */}
       <StatsCounter />
 
       {/* PROGRAMS */}
-      <section className="py-24 bg-white dark:bg-gray-950 mesh-bg">
+      <section className="hh-program-section py-24 bg-white dark:bg-gray-950 mesh-bg">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <motion.div
             initial={{ opacity: 0, y: 30 }}
@@ -248,9 +189,9 @@ export default function Home() {
                 viewport={{ once: true }}
                 transition={{ delay: i * 0.1 }}
                 whileHover={{ y: -8, scale: 1.02 }}
-                className="glass-card p-7 group cursor-pointer card-3d"
+                className="glass-card hh-program-card p-7 group cursor-pointer card-3d"
               >
-                <div className={`w-14 h-14 rounded-2xl bg-gradient-to-br ${p.color} flex items-center justify-center mb-5 shadow-lg group-hover:scale-110 transition-transform duration-300`}>
+                <div className={`hh-program-icon w-14 h-14 rounded-2xl bg-gradient-to-br ${p.color} flex items-center justify-center mb-5 shadow-lg group-hover:scale-110 transition-transform duration-300`}>
                   <p.icon className="w-7 h-7 text-white" />
                 </div>
                 <h3 className="font-display font-semibold text-xl text-gray-900 dark:text-white mb-3">{p.title}</h3>
@@ -265,7 +206,7 @@ export default function Home() {
       </section>
 
       {/* WHY US */}
-      <section className="py-24 bg-gray-50 dark:bg-gray-900">
+      <section className="hh-why-section py-24 bg-gray-50 dark:bg-gray-900">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-16 items-center">
             <motion.div
@@ -326,7 +267,7 @@ export default function Home() {
       </section>
 
       {/* CTA BANNER */}
-      <section className="py-20 bg-gradient-to-r from-crimson-600 via-crimson-500 to-rose-500 relative overflow-hidden">
+      <section className="hh-cta py-20 bg-gradient-to-r from-crimson-600 via-crimson-500 to-rose-500 relative overflow-hidden">
         <div className="absolute inset-0 opacity-10">
           <div className="absolute top-0 left-0 w-full h-full" style={{ backgroundImage: 'radial-gradient(circle at 20% 50%, white 1px, transparent 1px), radial-gradient(circle at 80% 50%, white 1px, transparent 1px)', backgroundSize: '60px 60px' }} />
         </div>

@@ -37,18 +37,18 @@ export default function Navbar({ darkMode, setDarkMode }) {
       initial={{ y: -80, opacity: 0 }}
       animate={{ y: 0, opacity: 1 }}
       transition={{ duration: 0.6, ease: 'easeOut' }}
-      className={`fixed top-0 left-0 right-0 z-50 transition-all duration-300 ${scrolled ? 'backdrop-blur-xl bg-white/80 dark:bg-gray-950/80 shadow-lg border-b border-white/20 dark:border-gray-800/50' : 'bg-transparent'}`}
+      className={`hh-navbar fixed z-50 transition-all duration-300 ${scrolled ? 'hh-navbar-scrolled' : ''}`}
     >
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         <div className="flex items-center justify-between h-16">
           <Link to="/" className="flex items-center gap-2 group">
-            <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-crimson-500 to-ocean-600 flex items-center justify-center shadow-lg group-hover:scale-110 transition-transform duration-200">
+            <div className="hh-brand-mark w-9 h-9 rounded-xl bg-gradient-to-br from-crimson-500 to-ocean-600 flex items-center justify-center shadow-lg group-hover:scale-110 transition-transform duration-200">
               <Heart className="w-5 h-5 text-white fill-white" />
             </div>
             <span className="font-display font-bold text-xl text-gray-900 dark:text-white">Helping<span className="text-crimson-500">Hands</span></span>
           </Link>
 
-          <div className="hidden lg:flex items-center gap-5">
+          <div className="hh-nav-links hidden lg:flex items-center gap-5">
             {navLinks.map((link) => (
               <Link key={link.href} to={link.href}
                 className={`nav-link text-sm font-medium pb-0.5 ${location.pathname === link.href ? 'text-crimson-600 dark:text-crimson-400 after:w-full' : ''}`}>
@@ -58,7 +58,7 @@ export default function Navbar({ darkMode, setDarkMode }) {
           </div>
 
           <div className="flex items-center gap-2">
-            <button onClick={() => setDarkMode(!darkMode)} className="w-9 h-9 rounded-xl flex items-center justify-center text-gray-500 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors">
+            <button onClick={() => setDarkMode(!darkMode)} aria-label={darkMode ? "Switch to light mode" : "Switch to dark mode"} className="w-9 h-9 rounded-xl flex items-center justify-center text-gray-500 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors">
               <AnimatePresence mode="wait">
                 <motion.div key={darkMode ? 'sun' : 'moon'} initial={{ rotate: -90, opacity: 0 }} animate={{ rotate: 0, opacity: 1 }} exit={{ rotate: 90, opacity: 0 }} transition={{ duration: 0.2 }}>
                   {darkMode ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
@@ -99,7 +99,7 @@ export default function Navbar({ darkMode, setDarkMode }) {
 
             <Link to="/donate" className="hidden lg:block btn-primary text-sm py-2 px-5">Donate Now</Link>
 
-            <button onClick={() => setMenuOpen(!menuOpen)} className="lg:hidden w-9 h-9 rounded-xl flex items-center justify-center text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors">
+            <button onClick={() => setMenuOpen(!menuOpen)} aria-label={menuOpen ? "Close menu" : "Open menu"} aria-expanded={menuOpen} className="lg:hidden w-9 h-9 rounded-xl flex items-center justify-center text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors">
               {menuOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
             </button>
           </div>
@@ -109,7 +109,7 @@ export default function Navbar({ darkMode, setDarkMode }) {
       <AnimatePresence>
         {menuOpen && (
           <motion.div initial={{ opacity: 0, height: 0 }} animate={{ opacity: 1, height: 'auto' }} exit={{ opacity: 0, height: 0 }} transition={{ duration: 0.3 }}
-            className="lg:hidden overflow-hidden backdrop-blur-xl bg-white/95 dark:bg-gray-950/95 border-t border-gray-100 dark:border-gray-800">
+            className="hh-mobile-menu lg:hidden overflow-hidden backdrop-blur-xl bg-white/95 dark:bg-gray-950/95 border-t border-gray-100 dark:border-gray-800">
             <div className="max-w-7xl mx-auto px-4 py-4 flex flex-col gap-1">
               {navLinks.map((link, i) => (
                 <motion.div key={link.href} initial={{ x: -20, opacity: 0 }} animate={{ x: 0, opacity: 1 }} transition={{ delay: i * 0.05 }}>
