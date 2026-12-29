@@ -87,7 +87,7 @@ router.get('/donations-stats', wrap(async (req, res) => {
   const [sum, requests, volunteers] = await Promise.all([
     Donation.aggregate([{ $match: { status: 'paid', gatewayMode: 'live' } }, { $group: { _id: null, totalDonations: { $sum: 1 }, totalPaise: { $sum: '$amountPaise' } } }]),
     Donation.countDocuments({ status: 'requested' }),
-    Volunteer.countDocuments()
+    Volunteer.countDocuments({ status: 'approved' })
   ]);
   res.json({ success: true, stats: { totalDonations: sum[0]?.totalDonations || 0, totalAmount: (sum[0]?.totalPaise || 0) / 100, requests, volunteers } });
 }));
@@ -96,3 +96,4 @@ router.use((error, req, res, next) => {
   if (!res.headersSent) fail(res, 503, 'Payment service temporarily unavailable. If you already paid, do not pay again; retry verification.');
 });
 module.exports = router;
+

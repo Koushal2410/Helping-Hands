@@ -24,10 +24,23 @@ router.post('/register', [
     throw error;
   }
 }));
-router.get('/count', wrap(async (req, res) => res.json({ success: true, count: await Volunteer.countDocuments() })));
+router.get('/count', wrap(async (req, res) => res.json({ success: true, count: await Volunteer.countDocuments({ status: 'approved' }) })));
 router.get('/list', authenticated, adminOnly, wrap(async (req, res) => {
   res.set('Cache-Control', 'no-store');
   const [rows, total] = await Promise.all([Volunteer.find().sort({ createdAt: -1 }).limit(100).lean(), Volunteer.countDocuments()]);
   res.json({ success: true, volunteers: rows.map(v => ({ ...v, id: String(v._id) })), total });
+}));
+// Review an application exactly once. Registration is not approval or account verification.
+router.patch('/:id/review', authenticated, adminOnly, wrap(async (req, res) => {
+  const { id } = req.params;
+  const status = req.body?.status;
+  if (!/^[a-fA-F0-9]{24}$/.test(id) || !['approved', 'rejected'].includes(status)) {
+    return res.status(400).json({ success: false, message: 'Choose a valid application and review decision.' });
+  }
+  const row = await Volunteer.findOneAndUpdate({ _id: id, status: 'pending' },
+    { $set: { status, reviewedAt: new Date(), reviewedBy: req.account._id } },
+    { new: true, runValidators: true });
+  if (!row) return res.status(409).json({ success: false, message: 'Application not found or already reviewed. Refresh the list.' });
+  res.json({ success: true, volunteer: { id: String(row._id), status: row.status, reviewedAt: row.reviewedAt } });
 }));
 module.exports = router;
