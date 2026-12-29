@@ -33,6 +33,12 @@ app.get("/", (req, res) => {
   res.send("Helping Hands Backend is Running Successfully!");
 });
 
+app.use('/api', (req, res, next) => {
+  if (req.path !== '/health' && mongoose.connection.readyState !== 1) {
+    return res.status(503).json({ success: false, message: 'Database temporarily unavailable. Please retry later.' });
+  }
+  next();
+});
 app.use("/api/donations", require("./routes/donations"));
 app.use("/api/auth", authRouter);
 app.use("/api/admin-auth", require("./routes/adminAuth"));
@@ -66,7 +72,7 @@ connectDB()
     });
   })
   .catch((error) => {
-    console.error("Server startup aborted because MongoDB is unavailable:", error.message);
+    console.error("Server startup aborted:", error.message);
     process.exit(1);
   });
 

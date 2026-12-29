@@ -1,8 +1,10 @@
 const mongoose = require("mongoose");
 
-mongoose.set('bufferCommands', false);
 module.exports = async () => {
-  if (!process.env.MONGO_URI) throw new Error('MONGO_URI is required');
-  await mongoose.connect(process.env.MONGO_URI);
+  const uri = process.env.MONGO_URI || process.env.MONGODB_URI;
+  if (!uri) throw new Error('MONGO_URI is required');
+  // Keep normal Mongoose initialization buffering: models are compiled before
+  // startup completes, and model.init() must wait for the connected database.
+  await mongoose.connect(uri);
   console.log("MongoDB connected");
 };
