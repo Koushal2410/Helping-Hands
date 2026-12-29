@@ -442,3 +442,14 @@ main > .pt-20 { padding-top: 7.1rem; }
   .card-3d,.btn-primary,.btn-secondary,.btn-ghost,.hh-navbar { transition:none; }
   .animate-float,.animate-float-delay,.animate-float-slow { animation:none; }
 }
+
+/* Keep selected donation cards legible in both color themes. */
+main button.bg-crimson-50 {
+  background: linear-gradient(150deg, #fff9fa, #ffe9ee);
+  box-shadow: 0 4px 0 #f5c1ce, 0 14px 28px #c4224830, inset 0 1px 0 #fff;
+}
+.dark main button.bg-crimson-50 {
+  background: linear-gradient(145deg, #3a1d32, #281322);
+  box-shadow: 0 4px 0 #160c19, 0 12px 28px #f026592b, inset 0 1px 0 #ffffff1c;
+}
+.dark main button.bg-crimson-50 p { color: #d7bdca; }
