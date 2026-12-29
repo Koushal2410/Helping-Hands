@@ -3,6 +3,8 @@ const { Schema } = mongoose;
 const text = max => ({ type: String, required: true, trim: true, maxlength: max, immutable: true });
 const schema = new Schema({
   requestId: { ...text(36), unique: true }, // stable client request ID; retry does not duplicate
+  eventId: { type: Schema.Types.ObjectId, immutable: true },
+  eventTitle: { type: String, maxlength: 120, immutable:true },
   applicationId: { type: Schema.Types.ObjectId, required: true, immutable: true },
   accountId: { type: Schema.Types.ObjectId, required: true, immutable: true },
   createdBy: { type: Schema.Types.ObjectId, required: true, immutable: true },
@@ -20,5 +22,6 @@ const schema = new Schema({
 }, { timestamps: true, collection: 'hhassignments' });
 schema.index({ accountId: 1, createdAt: -1 });
 schema.index({ createdAt: -1 });
+schema.index({ eventId: 1, status: 1 }, { sparse: true });
 const Assignment = mongoose.model('HHAssignment', schema);
 module.exports = { Assignment, initializeAssignments: () => Assignment.init() };

@@ -2,6 +2,13 @@ const mongoose = require('mongoose');
 const { Schema } = mongoose;
 const text = (max, required = false) => ({ type: String, trim: true, maxlength: max, required });
 const donationSchema = new Schema({
+  donorAccountId: { type: Schema.Types.ObjectId, immutable: true },
+  collectionRequestId: { type: String, maxlength:36, immutable:true },
+  requestDetails: text(800),
+  fulfillmentStatus: { type:String, enum:['pending','scheduled','collected','completed','cancelled'] },
+  scheduledFor: Date,
+  fulfillmentUpdatedAt: Date,
+  fulfillmentUpdatedBy: { type: Schema.Types.ObjectId, select:false },
   receiptId: { type: String, unique: true, immutable: true, default: function() { return 'HH-' + String(this._id); } },
   type: { type: String, enum: ['Money', 'Food', 'Blood', 'Clothes'], required: true },
   donorName: text(120, true),
@@ -20,6 +27,8 @@ const donationSchema = new Schema({
 donationSchema.index({ razorpayOrderId: 1 }, { unique: true, sparse: true });
 donationSchema.index({ razorpayPaymentId: 1 }, { unique: true, sparse: true });
 donationSchema.index({ donorEmail: 1, status: 1, createdAt: -1 });
+donationSchema.index({ donorAccountId: 1, status: 1, createdAt: -1 }, {sparse:true});
+donationSchema.index({ collectionRequestId: 1 }, {unique:true,sparse:true});
 donationSchema.index({ status: 1, gatewayMode: 1 });
 const volunteerSchema = new Schema({
   accountId: { type: Schema.Types.ObjectId, immutable: true },

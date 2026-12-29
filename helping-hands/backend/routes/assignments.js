@@ -3,6 +3,7 @@ const mongoose = require('mongoose');
 const { authenticated, adminOnly } = require('./auth');
 const { Volunteer } = require('../models/records');
 const { Assignment } = require('../models/assignment');
+const { Event } = require('../models/event');
 const router = express.Router();
 const wrap = fn => (req, res, next) => Promise.resolve(fn(req, res, next)).catch(next);
 const isId = x => typeof x === 'string' && /^[a-f0-9]{24}$/i.test(x);
@@ -13,6 +14,7 @@ const same = (a, b) => String(a) === String(b);
 const view = (row, admin = false) => ({
   id: String(row._id), kind: row.kind, category: row.category, title: row.title,
   description: row.description, location: row.location, urgency: row.urgency,
+  eventId: row.eventId ? String(row.eventId) : null, eventTitle: row.eventTitle,
   status: row.status, createdAt: row.createdAt, respondedAt: row.respondedAt,
   completedAt: row.completedAt, cancelledAt: row.cancelledAt,
   ...(admin ? { volunteerName: row.volunteerName, applicationId: String(row.applicationId) } : {})
@@ -38,25 +40,38 @@ router.get('/eligible', authenticated, adminOnly, wrap(async (req, res) => {
 }));
 
 router.post('/', authenticated, adminOnly, wrap(async (req, res) => {
-  const { applicationId, requestId, kind, category, urgency } = req.body || {};
+  const { applicationId, requestId, kind, category, urgency, eventId } = req.body || {};
   const title = clean(req.body?.title, 120), description = clean(req.body?.description, 1500), location = clean(req.body?.location, 300);
-  if (!isId(applicationId) || !isUuid(requestId) || !['task', 'emergency'].includes(kind) ||
+  if ((eventId && (!isId(eventId) || kind !== 'task')) || !isId(applicationId) || !isUuid(requestId) || !['task', 'emergency'].includes(kind) ||
     !['blood', 'food', 'clothes', 'other'].includes(category) || !['low', 'medium', 'high'].includes(urgency) || !title || !description || !location) {
     return fail(res, 400, 'Choose an approved volunteer, category, urgency, title, city/area, and description.');
   }
   const duplicate = await Assignment.findOne({ requestId });
   const matches = row => same(row.createdBy, req.account._id) && same(row.applicationId, applicationId) &&
     row.kind === kind && row.category === category && row.urgency === urgency && row.title === title &&
-    row.description === description && row.location === location;
+    row.description === description && row.location === location && String(row.eventId || '') === String(eventId || '');
   if (duplicate) return matches(duplicate) ? res.json({ success: true, assignment: view(duplicate, true) }) :
     fail(res, 409, 'This request identifier has already been used. Refresh and try again.');
+  let event;
+  if (eventId) {
+    event = await Event.findOne({ _id:eventId,status:'published',endsAt:{$gt:new Date()} }).select('title').lean();
+    if (!event) return fail(res,409,'This event is no longer available for new assignments.');
+  }
   const candidate = await Volunteer.findOne({ _id: applicationId, status: 'approved', accountId: { $exists: true } }).lean();
   if (!candidate?.accountId) return fail(res, 409, 'This application is not approved and linked to an account.');
   const account = await mongoose.models.HHAccount.findById(candidate.accountId).select('role').lean();
   if (!account || account.role === 'admin') return fail(res, 409, 'Volunteer account unavailable.');
   try {
     const row = await Assignment.create({ requestId, applicationId: candidate._id, accountId: candidate.accountId,
-      createdBy: req.account._id, volunteerName: candidate.name, kind, category, urgency, title, description, location });
+      createdBy: req.account._id, volunteerName: candidate.name, ...(event ? {eventId:event._id,eventTitle:event.title} : {}), kind, category, urgency, title, description, location });
+    // Recheck after write in case the event was cancelled concurrently.
+    if (event) {
+      const current = await Event.findById(event._id).select('status').lean();
+      if (!current || current.status === 'cancelled') {
+        const cancelled = await Assignment.findOneAndUpdate({_id:row._id,status:'pending'},{$set:{status:'cancelled',cancelledAt:new Date()}},{new:true});
+        return res.status(201).json({success:true,assignment:view(cancelled||row,true)});
+      }
+    }
     res.status(201).json({ success: true, assignment: view(row, true) });
   } catch (error) {
     if (error.code !== 11000) throw error;
@@ -91,6 +106,11 @@ router.patch('/:id/respond', authenticated, nonAdmin, wrap(async (req, res) => {
   if (!isId(id) || !rule) return fail(res, 400, 'Invalid assignment response.');
   const application = await Volunteer.findOne({ accountId: req.account._id, status: 'approved' }).select('_id').lean();
   if (!application) return fail(res, 403, 'An approved volunteer application is required.');
+  const current = await Assignment.findOne({ _id:id,accountId:req.account._id,applicationId:application._id });
+  if (current?.eventId) {
+    const event = await Event.findById(current.eventId).select('status endsAt').lean();
+    if (!event || event.status==='cancelled' || (action==='accept' && (event.status!=='published' || new Date(event.endsAt)<=new Date()))) return fail(res,409,'The linked event is no longer accepting responses.');
+  }
   const row = await Assignment.findOneAndUpdate({
     _id: id, accountId: req.account._id, applicationId: application._id, kind: rule.kind, status: rule.from
   }, { $set: { status: rule.to, [rule.date]: new Date() } }, { new: true, runValidators: true });

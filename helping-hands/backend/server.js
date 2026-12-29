@@ -5,6 +5,7 @@ const mongoose = require("mongoose");
 const connectDB = require("./config/db");
 const { initializeRecords } = require("./models/records");
 const { initializeAssignments } = require('./models/assignment');
+const { initializeEvents } = require('./models/event');
 const { router: authRouter, initializeAuth } = require('./routes/auth');
 
 dotenv.config();
@@ -44,6 +45,7 @@ app.use("/api/donations", require("./routes/donations"));
 app.use("/api/auth", authRouter);
 app.use("/api/admin-auth", require("./routes/adminAuth"));
 app.use("/api/volunteers", require("./routes/volunteers"));
+app.use("/api/events", require("./routes/events"));
 app.use("/api/assignments", require("./routes/assignments"));
 app.use("/api/payments", require("./routes/payments"));
 app.use("/api/contact", require("./routes/contact"));
@@ -67,7 +69,7 @@ app.use((error, req, res, next) => {
 const PORT = process.env.PORT || 5000;
 
 connectDB()
-  .then(() => Promise.all([initializeAuth(), initializeRecords(), initializeAssignments()]))
+  .then(() => Promise.all([initializeAuth(), initializeRecords(), initializeAssignments(), initializeEvents()]))
   .then(() => {
     app.listen(PORT, () => {
       console.log(`Server running on port ${PORT}`);
