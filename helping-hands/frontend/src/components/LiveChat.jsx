@@ -12,7 +12,7 @@ const BOT_RESPONSES = {
   donate: "❤️ You can donate blood, food, clothes, or money. Head to our Donate page and choose your preferred type. All monetary donations go through secure Razorpay payment.",
   contact: "📞 Reach us at +91 7989444394 or email hello@helpinghands.org.in. We're at Vignan's University, Guntur, Andhra Pradesh. Office hours: Mon–Sat 9AM–6PM.",
   events: "📅 We have upcoming blood donation camps and food drives! Check our Events page for dates, locations, and registration links.",
-  tax: "✅ Yes! All monetary donations are 80G eligible — you'll receive a tax exemption certificate via email after your donation.",
+  tax: "A verified payment acknowledgement is available after checkout. Contact the team about tax exemption eligibility.",
   payment: "🔒 We use Razorpay for secure payments. We support UPI, Credit/Debit cards, and Net Banking. Your payment data is never stored on our servers.",
 };
 
@@ -182,3 +182,4 @@ export default function LiveChat() {
     </>
   );
 }
+

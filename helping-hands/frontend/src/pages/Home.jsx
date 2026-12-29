@@ -280,7 +280,7 @@ export default function Home() {
           >
             Ready to Make a Difference?
           </motion.h2>
-          <p className="text-crimson-100 text-lg mb-10">Join 2,847 donors and 891 volunteers who are already changing lives today.</p>
+          <p className="text-crimson-100 text-lg mb-10">Join our community of donors and volunteers to help change lives.</p>
           <div className="flex flex-col sm:flex-row gap-4 justify-center">
             <Link to="/donate" className="bg-white text-crimson-600 font-bold px-9 py-4 rounded-xl hover:bg-crimson-50 transition-colors shadow-xl hover:-translate-y-1 duration-200 inline-block">
               Donate Now
@@ -294,3 +294,4 @@ export default function Home() {
     </div>
   );
 }
+

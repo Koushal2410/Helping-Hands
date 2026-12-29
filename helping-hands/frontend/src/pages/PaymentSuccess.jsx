@@ -47,7 +47,16 @@ function Confetti() {
 
 export default function PaymentSuccess() {
   const { state } = useLocation();
-  const receiptId = `RCP-HH-${Date.now()}`;
+  const valid = state?.receiptId && ['paid', 'test_paid', 'requested'].includes(state.status);
+  if (!valid) return <div className="pt-36 pb-20 min-h-[50vh] text-center px-4"><h1 className="section-title">No confirmed donation</h1><p className="mt-4 text-gray-500">A receipt is only available after payment verification or a saved donation request.</p><Link to="/donate" className="btn-primary inline-block mt-6">Go to donations</Link></div>;
+  const receiptId = state.receiptId;
+  const date = new Date(state.date).toLocaleDateString('en-IN', { dateStyle: 'full' });
+  const download = () => {
+    const text = ['Helping Hands — ' + (state.testMode ? 'TEST payment (not a real donation)' : state.nonMonetary ? 'Donation request acknowledgement' : 'Donation payment acknowledgement'), 'Reference: ' + receiptId, 'Donor: ' + state.name, 'Type: ' + state.type, 'Amount: INR ' + state.amount, 'Payment ID: ' + (state.paymentId || 'N/A'), 'Date: ' + date, 'Not a tax exemption certificate.'].join('\n');
+    const url = URL.createObjectURL(new Blob([text], { type: 'text/plain;charset=utf-8' }));
+    const a = document.createElement('a'); a.href = url; a.download = receiptId + '.txt'; a.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  };
 
   return (
     <div className="pt-20 min-h-screen bg-white dark:bg-gray-950 flex items-center justify-center">
@@ -60,11 +69,11 @@ export default function PaymentSuccess() {
 
         <motion.div initial={{ opacity: 0, y: 30 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.3 }}>
           <h1 className="font-display text-4xl font-bold text-gray-900 dark:text-white mb-3">
-            {state?.nonMonetary ? 'Thank You!' : 'Payment Successful!'}
+            {state.testMode ? 'Test Payment Verified' : state.nonMonetary ? 'Request Received!' : 'Payment Successful!'}
           </h1>
           <p className="text-gray-500 dark:text-gray-400 mb-8">
-            {state?.nonMonetary
-              ? `We've received your ${state?.type} donation request, ${state?.name}. Our team will contact you within 48 hours.`
+            {state.testMode ? 'This was a sandbox payment. No real funds have been donated.' : state.nonMonetary
+              ? `We've received your ${state?.type} donation request, ${state?.name}. Our team can now review the request.`
               : `Your donation of ₹${state?.amount?.toLocaleString()} has been received. You're making a real difference!`}
           </p>
 
@@ -75,8 +84,8 @@ export default function PaymentSuccess() {
                 <Heart className="w-5 h-5 text-white fill-white" />
               </div>
               <div>
-                <p className="font-bold text-gray-900 dark:text-white">Helping Hands Foundation</p>
-                <p className="text-xs text-gray-400">Official Donation Receipt</p>
+                <p className="font-bold text-gray-900 dark:text-white">Helping Hands</p>
+                <p className="text-xs text-gray-400">{state.testMode ? 'Test acknowledgement' : state.nonMonetary ? 'Request acknowledgement' : 'Payment acknowledgement'}</p>
               </div>
             </div>
             <div className="space-y-2.5 text-sm">
@@ -86,8 +95,7 @@ export default function PaymentSuccess() {
                 { label: 'Donation Type', value: state?.type || 'General' },
                 !state?.nonMonetary && { label: 'Amount', value: `₹${state?.amount?.toLocaleString() || '0'}` },
                 { label: 'Payment ID', value: state?.paymentId || 'N/A' },
-                { label: 'Date', value: new Date().toLocaleDateString('en-IN', { dateStyle: 'full' }) },
-                { label: 'Tax Benefit', value: '80G Eligible ✓' },
+                { label: 'Date', value: date },
               ].filter(Boolean).map(item => (
                 <div key={item.label} className="flex justify-between py-2 border-b border-gray-50 dark:border-gray-800 last:border-0">
                   <span className="text-gray-500">{item.label}</span>
@@ -98,22 +106,21 @@ export default function PaymentSuccess() {
           </div>
 
           <div className="flex flex-col sm:flex-row gap-3">
-            <button className="btn-ghost flex-1 flex items-center justify-center gap-2 text-sm">
+            <button onClick={download} className="btn-ghost flex-1 flex items-center justify-center gap-2 text-sm">
               <Download className="w-4 h-4" /> Download Receipt
             </button>
-            <button className="btn-ghost flex-1 flex items-center justify-center gap-2 text-sm">
-              <Share2 className="w-4 h-4" /> Share
-            </button>
+
             <Link to="/dashboard" className="btn-primary flex-1 flex items-center justify-center gap-2 text-sm">
               Dashboard <ArrowRight className="w-4 h-4" />
             </Link>
           </div>
 
           <p className="mt-6 text-sm text-gray-400">
-            A confirmation email with your 80G receipt will be sent to your registered email address.
+            This acknowledgement is not a tax exemption certificate.
           </p>
         </motion.div>
       </div>
     </div>
   );
 }
+

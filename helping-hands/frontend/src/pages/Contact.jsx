@@ -12,7 +12,7 @@ const contactInfo = [
 ];
 
 const faqs = [
-  { q: 'How do I know my donation is used properly?', a: 'We publish quarterly utilization reports and provide individual receipts for every donation with 80G tax exemption eligibility.' },
+  { q: 'How do I know my donation is used properly?', a: 'Verified online donations receive a payment acknowledgement. Contact us for information about tax documentation and fund utilization.' },
   { q: 'Can I volunteer on weekends only?', a: 'Absolutely! We have flexible schedules. Most of our community programs happen on weekends to accommodate working professionals.' },
   { q: 'How do I donate clothes?', a: 'Schedule a free home pickup through our website or drop off at any of our 8 collection centers across Hyderabad.' },
   { q: 'Is my payment information secure?', a: 'Yes. All payments are processed through Razorpay with bank-grade 256-bit SSL encryption. We never store card details.' },
@@ -30,7 +30,7 @@ export default function Contact() {
     try {
       await sendContact(form);
       setSent(true);
-      toast.success("Message sent! We'll get back to you within 24 hours.");
+      toast.success("Message received by the team.");
     } catch {
       toast.error('Failed to send. Please email us directly.');
     } finally {
@@ -134,3 +134,4 @@ export default function Contact() {
     </div>
   );
 }
+

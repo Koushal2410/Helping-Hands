@@ -28,14 +28,20 @@ export default function Dashboard() {
     }).catch(err => {setHistoryError(err.message);setLoading(false);});
   }, []);
 
-  const totalAmount = donations.filter(d => d.amount > 0).reduce((sum, d) => sum + d.amount, 0);
+  const totalAmount = donations.filter(d => d.status === 'paid' && d.amount > 0).reduce((sum, d) => sum + d.amount, 0);
+  const exportHistory = () => {
+    const rows = [['Date','Type','Amount INR','Status'], ...donations.map(d => [new Date(d.createdAt).toISOString(), d.type, d.amount, d.status])];
+    const csv = rows.map(row => row.map(v => '"' + String(v ?? '').replace(/"/g, '""') + '"').join(',')).join('\n');
+    const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
+    const link = document.createElement('a'); link.href = url; link.download = 'helping-hands-donations.csv'; link.click(); setTimeout(() => URL.revokeObjectURL(url), 1000);
+  };
   const byType = donations.reduce((acc, d) => { acc[d.type] = (acc[d.type] || 0) + 1; return acc; }, {});
 
   const summaryCards = [
     { icon: Heart, label: 'Total Donations', value: donations.length, color: 'from-crimson-500 to-rose-400', sub: 'All time' },
     { icon: CreditCard, label: 'Amount Donated', value: `₹${totalAmount.toLocaleString()}`, color: 'from-purple-500 to-violet-400', sub: 'Total' },
-    { icon: Droplets, label: 'Blood Donations', value: byType.Blood || 0, color: 'from-red-500 to-crimson-400', sub: 'Units' },
-    { icon: Award, label: 'Impact Score', value: '⭐ Gold', color: 'from-amber-500 to-orange-400', sub: 'Donor tier' },
+    { icon: Droplets, label: 'Blood Requests', value: byType.Blood || 0, color: 'from-red-500 to-crimson-400', sub: 'Requests' },
+    { icon: Award, label: 'Impact Score', value: totalAmount >= 1000 ? 'Gold' : totalAmount > 0 ? 'Supporter' : 'New', color: 'from-amber-500 to-orange-400', sub: 'Donor tier' },
   ];
 
   return (
@@ -72,7 +78,7 @@ export default function Dashboard() {
           <div className="lg:col-span-2">
             <div className="flex items-center justify-between mb-5">
               <h2 className="font-display text-xl font-bold text-gray-900 dark:text-white">Donation History</h2>
-              <button className="text-sm text-crimson-500 hover:text-crimson-600 font-medium flex items-center gap-1">
+              <button onClick={exportHistory} disabled={loading || !donations.length} className="text-sm text-crimson-500 hover:text-crimson-600 font-medium flex items-center gap-1 disabled:opacity-50">
                 <Download className="w-4 h-4" /> Export
               </button>
             </div>
@@ -102,7 +108,7 @@ export default function Dashboard() {
                         </div>
                         <div className="text-right shrink-0">
                           {d.amount > 0 && <p className="font-semibold text-gray-900 dark:text-white">₹{d.amount.toLocaleString()}</p>}
-                          <span className="text-xs px-2 py-0.5 bg-green-100 dark:bg-green-950 text-green-600 dark:text-green-400 rounded-full">{d.status}</span>
+                          <span className="text-xs px-2 py-0.5 bg-green-100 dark:bg-green-950 text-green-600 dark:text-green-400 rounded-full">{d.status === 'test_paid' ? 'Test payment' : d.status === 'requested' ? 'Request pending' : 'Paid'}</span>
                         </div>
                       </motion.div>
                     );
@@ -121,8 +127,8 @@ export default function Dashboard() {
               </h3>
               <div className="space-y-3">
                 {[
-                  { badge: '🩸', title: 'First Blood Donor', earned: true },
-                  { badge: '🍱', title: '10 Meals Funded', earned: donations.filter(d=>d.type==='Food').length > 0 },
+                  { badge: '🩸', title: 'First Blood Request', earned: (byType.Blood || 0) > 0 },
+                  { badge: '🍱', title: 'Food Supporter', earned: donations.some(d=>d.type==='Food' && d.status==='paid') },
                   { badge: '⭐', title: 'Gold Tier Donor', earned: totalAmount >= 1000 },
                   { badge: '🤝', title: 'Community Hero', earned: donations.length >= 5 },
                 ].map((a, i) => (
@@ -151,9 +157,9 @@ export default function Dashboard() {
             <div className="glass-card p-6 bg-gradient-to-br from-crimson-50 to-rose-50 dark:from-crimson-950/20 dark:to-rose-950/20 border-crimson-100 dark:border-crimson-900">
               <h3 className="font-semibold text-crimson-700 dark:text-crimson-400 mb-3">Your Impact</h3>
               <div className="space-y-2 text-sm text-crimson-600 dark:text-crimson-300">
-                <p>❤️ {donations.length} lives touched</p>
-                <p>🍱 ~{(totalAmount / 50).toFixed(0)} meals funded</p>
-                <p>🌍 Part of India's top 5% donors</p>
+                <p>❤️ {donations.filter(d => d.status === 'paid').length} verified payments</p>
+                <p>💝 ₹{totalAmount.toLocaleString()} received</p>
+                <p>🌍 {donations.filter(d => d.status === 'requested').length} requests submitted</p>
               </div>
             </div>
           </div>
@@ -162,3 +168,4 @@ export default function Dashboard() {
     </div>
   );
 }
+

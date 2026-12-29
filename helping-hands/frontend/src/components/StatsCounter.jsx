@@ -1,15 +1,18 @@
 import { useInView } from 'react-intersection-observer';
 import CountUp from 'react-countup';
 import { motion } from 'framer-motion';
-
-const stats = [
-  { value: 2847, suffix: '+', label: 'Total Donors', color: 'from-crimson-500 to-rose-400', emoji: '❤️' },
-  { value: 634, suffix: '+', label: 'Blood Units', color: 'from-red-600 to-crimson-400', emoji: '🩸' },
-  { value: 12400, suffix: '+', label: 'Meals Served', color: 'from-amber-500 to-orange-400', emoji: '🍱' },
-  { value: 891, suffix: '+', label: 'Volunteers', color: 'from-ocean-500 to-blue-400', emoji: '🤝' },
-];
+import { useEffect, useState } from 'react';
+import { getStats } from '../utils/api';
 
 export default function StatsCounter() {
+  const [data, setData] = useState(null);
+  useEffect(() => { let active = true; getStats().then(r => { if (active && r.success) setData(r.stats); }).catch(() => {}); return () => { active = false; }; }, []);
+  const stats = [
+    { value: data?.totalDonations, label: 'Verified donations', color: 'from-crimson-500 to-rose-400', emoji: '❤️' },
+    { value: data?.totalAmount, label: 'Funds received (₹)', color: 'from-red-600 to-crimson-400', emoji: '💝' },
+    { value: data?.requests, label: 'Donation requests', color: 'from-amber-500 to-orange-400', emoji: '🍱' },
+    { value: data?.volunteers, label: 'Volunteer registrations', color: 'from-ocean-500 to-blue-400', emoji: '🤝' },
+  ];
   const { ref, inView } = useInView({ triggerOnce: true, threshold: 0.3 });
 
   return (
@@ -32,7 +35,7 @@ export default function StatsCounter() {
             >
               <div className="text-4xl mb-3">{s.emoji}</div>
               <div className={`text-4xl md:text-5xl font-display font-bold bg-gradient-to-r ${s.color} bg-clip-text text-transparent mb-1`}>
-                {inView ? <CountUp end={s.value} duration={2.5} separator="," suffix={s.suffix} /> : '0'}
+                {s.value == null ? '—' : inView ? <CountUp end={s.value} duration={2.5} separator="," decimals={s.label.includes('₹') ? 2 : 0} /> : '—'}
               </div>
               <p className="text-gray-400 text-sm font-medium">{s.label}</p>
             </motion.div>
@@ -42,3 +45,4 @@ export default function StatsCounter() {
     </section>
   );
 }
+

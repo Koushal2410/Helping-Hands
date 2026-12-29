@@ -94,7 +94,7 @@ cp .env.example .env
 Edit `.env`:
 ```env
 PORT=5000
-MONGODB_URI=mongodb://localhost:27017/helping-hands
+MONGO_URI=mongodb://localhost:27017/helping-hands
 RAZORPAY_KEY_ID=rzp_test_XXXXXXXXXXXXXXXX
 RAZORPAY_KEY_SECRET=XXXXXXXXXXXXXXXXXXXXXXXX
 FRONTEND_URL=http://localhost:5173
@@ -145,12 +145,12 @@ npm run dev
 ```
 GET  /api/health                  — Health check
 POST /api/payments/create-order   — Create Razorpay order
-POST /api/payments/verify         — Verify payment signature
+POST /api/payments/verify         — Verify signature, capture status and saved order
 GET  /api/payments/donations-stats— Platform stats
 POST /api/volunteers/register     — Register volunteer
 GET  /api/volunteers/count        — Volunteer count
-POST /api/donations/record        — Record donation
-GET  /api/donations/history       — Donation history
+POST /api/donations/record        — Save a blood/clothes request (no money)
+GET  /api/auth/donation-history       — Donation history
 POST /api/contact/send            — Send contact message
 ```
 
@@ -161,7 +161,7 @@ POST /api/contact/send            — Send contact message
 - ✅ **3D animated hero** with Three.js floating sphere
 - ✅ **Particle background** canvas animation
 - ✅ **Dark mode** (toggle + localStorage persistence)
-- ✅ **Razorpay payment** with demo fallback
+- ✅ **Razorpay payment** with server-side captured-payment verification
 - ✅ **Multi-step donation flow** (select → details → pay)
 - ✅ **Form validation** on all forms
 - ✅ **Skeleton loaders** for loading states
@@ -189,3 +189,15 @@ cd frontend && npm run build
 ## 📞 Support
 
 Email: hello@helpinghands.org.in  
+
+
+
+## Payment and database release checklist
+
+- Configure Razorpay credentials only in Render environment variables. Rotate any previously committed keys; removing them from the current file does not remove Git history.
+- Set Razorpay payment capture to automatic. Test and live keys are intentionally treated separately: test transactions are never included in live funds received.
+- For reliable callback-independent reconciliation, configure a Razorpay webhook at `https://helping-hands-wnch.onrender.com/api/payments/webhook` for `payment.captured` and `order.paid`. Set the same secret in Render as `RAZORPAY_WEBHOOK_SECRET`. Never reuse the API secret. Verify in test mode before enabling live checkout.
+- MongoDB stores pending/captured orders, in-kind requests, volunteer registrations, and contact messages. Existing legacy donation documents are retained, not counted as verified new transactions; reconcile historical payments against gateway exports before importing them.
+- The administrator can review the most recent 100 records and contact messages. Donor history requires a verified account email. Configure `RESEND_API_KEY` and `RESET_FROM_EMAIL` for password recovery.
+- Payment acknowledgements are not tax exemption certificates. Do not advertise tax benefits unless verified.
+- Run `cd backend && node --test tests/*.test.js` and `cd frontend && npm run build` before deployment. Automated payment tests mock Razorpay and database operations; run an end-to-end sandbox test before accepting real donations.
