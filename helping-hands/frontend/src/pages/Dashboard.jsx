@@ -1,7 +1,8 @@
 import { useState, useEffect } from 'react';
 import { motion } from 'framer-motion';
 import { Heart, Droplets, Utensils, Shirt, CreditCard, Calendar, Award, TrendingUp, Download } from 'lucide-react';
-import { getDonationHistory } from '../utils/api';
+import { Link } from 'react-router-dom';
+import { authRequest, useAuth } from '../context/AuthContext';
 import { CardSkeleton } from '../components/Skeleton';
 
 const typeIcon = { Blood: Droplets, Food: Utensils, Clothes: Shirt, Money: CreditCard };
@@ -13,14 +14,18 @@ const typeColor = {
 };
 
 export default function Dashboard() {
+  const { user } = useAuth();
   const [donations, setDonations] = useState([]);
+  const [historyError, setHistoryError] = useState('');
+  const [verificationRequired, setVerificationRequired] = useState(false);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    getDonationHistory().then(res => {
+    authRequest('/donation-history').then(res => {
+      setVerificationRequired(res.verificationRequired || false);
       setDonations(res.donations || []);
       setLoading(false);
-    }).catch(() => setLoading(false));
+    }).catch(err => {setHistoryError(err.message);setLoading(false);});
   }, []);
 
   const totalAmount = donations.filter(d => d.amount > 0).reduce((sum, d) => sum + d.amount, 0);
@@ -39,7 +44,10 @@ export default function Dashboard() {
         {/* Header */}
         <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} className="mb-10">
           <h1 className="font-display text-4xl font-bold text-gray-900 dark:text-white mb-2">My Dashboard</h1>
-          <p className="text-gray-500 dark:text-gray-400">Track your donations, participation, and impact.</p>
+          <p className="text-gray-500 dark:text-gray-400">Signed in as {user.name} · {user.role}. Track your donations, participation, and impact.</p>
+          <Link to="/account-security" className="inline-block text-crimson-500 text-sm mt-3 hover:underline">Account security / Change password</Link>
+          {verificationRequired && <p className="mt-3 text-sm text-gray-600 dark:text-gray-300">For privacy, confirm ownership of your email using <Link className="text-crimson-500 underline" to="/forgot-password">password recovery</Link> before viewing historical donations.</p>}
+          {historyError && <p role="alert" className="mt-3 text-sm text-red-500">Donation history could not load: {historyError}</p>}
         </motion.div>
 
         {/* Summary Cards */}

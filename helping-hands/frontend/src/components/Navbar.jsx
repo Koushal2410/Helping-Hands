@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Sun, Moon, Menu, X, Heart, User, LogOut, Shield, Trophy } from 'lucide-react';
+import toast from 'react-hot-toast';
 import { useAuth } from '../context/AuthContext';
 
 const navLinks = [
@@ -30,7 +31,7 @@ export default function Navbar({ darkMode, setDarkMode }) {
   }, []);
   useEffect(() => setMenuOpen(false), [location]);
 
-  const handleLogout = () => { logout(); navigate('/'); setUserMenu(false); };
+  const handleLogout = async () => { try { await logout(); navigate('/'); setUserMenu(false); } catch (e) { toast.error(e.message || 'Sign out failed. Please retry.'); } };
 
   return (
     <motion.nav
@@ -84,6 +85,7 @@ export default function Navbar({ darkMode, setDarkMode }) {
                       <Link to="/dashboard" onClick={() => setUserMenu(false)} className="flex items-center gap-2 px-4 py-3 text-sm text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-800">
                         <User className="w-4 h-4" /> Dashboard
                       </Link>
+                      <Link to="/account-security" onClick={() => setUserMenu(false)} className="block px-4 py-3 text-sm text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-800">Account security</Link>
                       <button onClick={handleLogout} className="w-full flex items-center gap-2 px-4 py-3 text-sm text-red-600 hover:bg-red-50 dark:hover:bg-red-950/30">
                         <LogOut className="w-4 h-4" /> Sign Out
                       </button>

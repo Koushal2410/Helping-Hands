@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { Link } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import { User, Mail, Phone, MapPin, Clock, Star, MessageSquare, CheckCircle, Send } from 'lucide-react';
 import toast from 'react-hot-toast';
@@ -69,6 +70,7 @@ export default function Volunteer() {
           <span className="text-ocean-500 font-semibold text-sm uppercase tracking-widest">Join the Movement</span>
           <h1 className="section-title mt-3 mb-4">Become a Volunteer</h1>
           <p className="section-subtitle mx-auto">Give your time, skills, and energy to make our society a better place for everyone.</p>
+          <div className="flex flex-wrap justify-center gap-4 mt-5"><Link to="/login?role=volunteer" className="btn-secondary">Volunteer sign in</Link><Link to="/login?role=volunteer&mode=signup" className="btn-primary">Create volunteer account</Link></div>
         </motion.div>
 
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-10">
