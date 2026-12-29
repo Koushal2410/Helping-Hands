@@ -1,224 +1,98 @@
 const express = require('express');
-const crypto = require('crypto');
-const Donation = require('../models/Donation');
-
+const Razorpay = require('razorpay');
+const crypto = require('node:crypto');
+const { Donation, Volunteer } = require('../models/records');
+const { amountPaise, donationType, donorDetails, validSignature, matchesPayment, receipt } = require('../services/paymentIntegrity');
 const router = express.Router();
-const FOOD_CATALOG = {
-  101: { name: 'Chicken Biryani', price: 250 },
-  102: { name: 'Mutton Biryani', price: 350 },
-  201: { name: 'Margherita Pizza', price: 199 },
-  202: { name: 'Farmhouse Pizza', price: 299 },
-  301: { name: 'Chicken Burger', price: 149 },
-  302: { name: 'Zinger Burger', price: 199 }
-};
+const mode = () => process.env.RAZORPAY_KEY_SECRET && /^rzp_(test|live)_[A-Za-z0-9]+$/.test(process.env.RAZORPAY_KEY_ID || '') ? process.env.RAZORPAY_KEY_ID.split('_')[1] : null;
+const gateway = () => new Razorpay({ key_id: process.env.RAZORPAY_KEY_ID, key_secret: process.env.RAZORPAY_KEY_SECRET });
+const wrap = fn => (req, res, next) => Promise.resolve(fn(req, res)).catch(next);
+const fail = (res, code, message) => res.status(code).json({ success: false, message });
+const orderIdOk = id => typeof id === 'string' && /^order_[A-Za-z0-9]+$/.test(id);
+const paymentIdOk = id => typeof id === 'string' && /^pay_[A-Za-z0-9]+$/.test(id);
 
-const getRazorpay = () => {
-  if (!process.env.RAZORPAY_KEY_ID || !process.env.RAZORPAY_KEY_SECRET) {
-    throw new Error('Razorpay is not configured. Real payments are disabled.');
-  }
-  const Razorpay = require('razorpay');
-  return new Razorpay({ key_id: process.env.RAZORPAY_KEY_ID, key_secret: process.env.RAZORPAY_KEY_SECRET });
-};
+router.get('/mode', (req, res) => res.json({ success: true, mode: mode() || 'unconfigured' }));
+router.get('/status', (req, res) => res.json({ success: true, configured: !!mode(), mode: mode(), webhookConfigured: !!process.env.RAZORPAY_WEBHOOK_SECRET }));
+router.post('/create-order', wrap(async (req, res) => {
+  const body = req.body || {};
+  const paise = amountPaise(body.amount);
+  const type = donationType(body.donationType);
+  const donor = donorDetails(body);
+  if (!paise || !['Money', 'Food'].includes(type) || !donor || (body.currency !== undefined && body.currency !== 'INR')) return fail(res, 400, 'Enter valid donor details and a donation of ₹1 to ₹10,00,000 (INR, up to two decimal places).');
+  const gatewayMode = mode();
+  if (!gatewayMode) return fail(res, 503, 'Online payments are temporarily unavailable. No payment has been taken.');
+  const order = await gateway().orders.create({ amount: paise, currency: 'INR', receipt: 'hh_' + crypto.randomUUID().replace(/-/g, ''), notes: { donationType: type, platform: 'HelpingHands' } });
+  if (!orderIdOk(order.id) || order.amount !== paise || order.currency !== 'INR') return fail(res, 502, 'Payment gateway returned an invalid order.');
+  const savedOrder = await Donation.create({ ...donor, type, amount: paise / 100, amountPaise: paise, currency: 'INR', status: 'pending', gatewayMode, razorpayOrderId: order.id });
+  res.status(201).json({ success: true, donationId: String(savedOrder._id), order: { id: order.id, amount: paise, currency: 'INR' }, key: process.env.RAZORPAY_KEY_ID, mode: gatewayMode });
+}));
 
-const safeHexEqual = (actual, expected) => {
-  if (typeof actual !== 'string' || typeof expected !== 'string') return false;
-  const a = Buffer.from(actual, 'hex');
-  const b = Buffer.from(expected, 'hex');
-  return a.length > 0 && a.length === b.length && crypto.timingSafeEqual(a, b);
-};
-
-const normalizeFoodItems = (items) => {
-  if (!Array.isArray(items) || items.length < 1 || items.length > 30) throw new Error('Select valid food items');
-  return items.map(({ itemId, quantity }) => {
-    const product = FOOD_CATALOG[Number(itemId)];
-    const qty = Number(quantity);
-    if (!product || !Number.isInteger(qty) || qty < 1 || qty > 50) throw new Error('Invalid food item or quantity');
-    return { itemId: Number(itemId), name: product.name, quantity: qty, unitPrice: product.price };
-  });
-};
-
-const markPaid = async (orderId, paymentId) => {
-  const current = await Donation.findOne({ razorpayOrderId: orderId });
-  if (!current) return null;
-  if (current.status === 'paid') return current.razorpayPaymentId === paymentId ? current : null;
-  if (!['pending', 'cancelled', 'failed'].includes(current.status)) return null;
-  return Donation.findOneAndUpdate(
-    { _id: current._id, status: { $in: ['pending', 'cancelled', 'failed'] } },
-    { $set: { status: 'paid', razorpayPaymentId: paymentId, paidAt: new Date() } },
-    { new: true }
+// Exactly one transition on the stored order, regardless of callback/webhook races.
+async function confirm(order, payment) {
+  if (!matchesPayment(order, payment) || payment.status !== 'captured') return null;
+  const currentMode = mode();
+  if (!currentMode || (order.gatewayMode && order.gatewayMode !== currentMode)) return null;
+  const status = currentMode === 'live' ? 'paid' : 'test_paid';
+  const normalizedType = donationType(order.type);
+  if (!['Money', 'Food'].includes(normalizedType)) return null;
+  const legacy = !order.gatewayMode;
+  const selector = legacy
+    ? { _id: order._id, gatewayMode: { $exists: false }, razorpayOrderId: order.razorpayOrderId, status: { $in: ['pending','cancelled','failed','paid'] }, $or: [{ razorpayPaymentId: { $exists: false } }, { razorpayPaymentId: payment.id }] }
+    : { _id: order._id, status: 'pending', gatewayMode: currentMode, razorpayOrderId: order.razorpayOrderId };
+  const updated = await Donation.findOneAndUpdate(selector,
+    { $set: { status, gatewayMode: currentMode, amountPaise: payment.amount, type: normalizedType, razorpayPaymentId: payment.id, confirmedAt: new Date() } },
+    { new: true, runValidators: true }
   );
-};
-
-router.post('/create-order', async (req, res) => {
-  let donation;
-  try {
-    const type = String(req.body.donationType || '').trim();
-    const donorName = String(req.body.donorName || '').trim();
-    const donorEmail = String(req.body.donorEmail || '').trim().toLowerCase();
-    if (!type || type.length > 80 || !donorName || donorName.length > 120) {
-      return res.status(400).json({ success: false, message: 'Valid donation type and donor name are required' });
-    }
-    if (donorEmail && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(donorEmail)) {
-      return res.status(400).json({ success: false, message: 'Enter a valid email address' });
-    }
-
-    const isFood = type.toLowerCase() === 'food' || type.toLowerCase() === 'food donation';
-    const hasFoodItems = isFood && req.body.items != null;
-    const items = hasFoodItems ? normalizeFoodItems(req.body.items) : [];
-    const amount = hasFoodItems
-      ? items.reduce((sum, item) => sum + item.unitPrice * item.quantity, 0)
-      : Number(req.body.amount);
-
-    if (!Number.isSafeInteger(amount) || amount < 1 || amount > 1000000) {
-      return res.status(400).json({ success: false, message: 'Donation amount must be a whole number between ₹1 and ₹10,00,000' });
-    }
-
-    const razorpay = getRazorpay();
-    donation = await Donation.create({ type, amount, currency: 'INR', donorName, donorEmail: donorEmail || undefined, items });
-    const order = await razorpay.orders.create({
-      amount: amount * 100, currency: 'INR', receipt: donation.receiptId,
-      notes: { donationId: donation._id.toString(), donationType: type, platform: 'HelpingHands' }
-    });
-    donation.razorpayOrderId = order.id;
-    await donation.save();
-
-    return res.status(201).json({
-      success: true, donationId: donation._id.toString(),
-      order: { id: order.id, amount: order.amount, currency: order.currency },
-      key: process.env.RAZORPAY_KEY_ID
-    });
-  } catch (error) {
-    if (donation) {
-      await Donation.updateOne({ _id: donation._id, status: 'pending' }, {
-        $set: { status: 'order_failed', failureReason: 'Unable to create payment order' }
-      }).catch(() => {});
-    }
-    console.error('Payment order creation failed:', error.message);
-    return res.status(error.message.includes('not configured') ? 503 : 400).json({
-      success: false,
-      message: error.message.includes('not configured') ? error.message : (error.message || 'Unable to create payment order')
-    });
+  if (updated) return updated;
+  return Donation.findOne({ _id: order._id, status, gatewayMode: currentMode, razorpayPaymentId: payment.id });
+}
+async function findOrder(id) {
+  const current = await Donation.findOne({ razorpayOrderId: id, gatewayMode: mode() });
+  return current || Donation.findOne({ razorpayOrderId: id, gatewayMode: { $exists: false } });
+}
+router.post('/verify', wrap(async (req, res) => {
+  const { razorpay_order_id: id, razorpay_payment_id: pid, razorpay_signature: sig } = req.body || {};
+  if (!orderIdOk(id) || !paymentIdOk(pid)) return fail(res, 400, 'Invalid payment identifiers.');
+  if (!mode()) return fail(res, 503, 'Payment verification is temporarily unavailable.');
+  const order = await findOrder(id);
+  if (!order || !validSignature(process.env.RAZORPAY_KEY_SECRET, order.razorpayOrderId + '|' + pid, sig)) return fail(res, 400, 'Payment verification failed.');
+  if (order.gatewayMode && ['paid', 'test_paid'].includes(order.status) && order.razorpayPaymentId === pid) return res.json({ success: true, ...receipt(order) });
+  const payment = await gateway().payments.fetch(pid);
+  if (!matchesPayment(order, payment)) return fail(res, 400, 'Payment does not match the recorded order.');
+  if (payment.status !== 'captured') {
+    return res.status(202).json({ success: false, pending: true, message: 'Payment has not been confirmed by Razorpay yet. Do not pay again; retry verification.' });
   }
+  const saved = await confirm(order, payment);
+  if (!saved) return fail(res, 409, 'Payment conflicts with an existing record. Contact support.');
+  res.json({ success: true, ...receipt(saved) });
+}));
+
+router.post('/webhook', wrap(async (req, res) => {
+  const secret = process.env.RAZORPAY_WEBHOOK_SECRET;
+  if (!secret || !mode()) return fail(res, 503, 'Webhook not configured.');
+  if (!Buffer.isBuffer(req.rawBody) || !validSignature(secret, req.rawBody, req.get('x-razorpay-signature'))) return fail(res, 400, 'Invalid webhook signature.');
+  if (!['payment.captured', 'order.paid'].includes(req.body?.event)) return res.json({ success: true });
+  const payment = req.body?.payload?.payment?.entity;
+  if (!payment || !orderIdOk(payment.order_id) || !paymentIdOk(payment.id)) return fail(res, 400, 'Invalid payment event.');
+  const order = await findOrder(payment.order_id);
+  if (!order) return res.json({ success: true, ignored: true });
+  // Fetch from the configured account to prevent test/live confusion or stale event data.
+  const current = await gateway().payments.fetch(payment.id);
+  if (!matchesPayment(order, current) || current.status !== 'captured') return fail(res, 409, 'Payment is not currently captured.');
+  if (!await confirm(order, current)) return fail(res, 409, 'Payment record conflict.');
+  res.json({ success: true });
+}));
+
+router.get('/donations-stats', wrap(async (req, res) => {
+  const [sum, requests, volunteers] = await Promise.all([
+    Donation.aggregate([{ $match: { status: 'paid', gatewayMode: 'live' } }, { $group: { _id: null, totalDonations: { $sum: 1 }, totalPaise: { $sum: '$amountPaise' } } }]),
+    Donation.countDocuments({ status: 'requested' }),
+    Volunteer.countDocuments()
+  ]);
+  res.json({ success: true, stats: { totalDonations: sum[0]?.totalDonations || 0, totalAmount: (sum[0]?.totalPaise || 0) / 100, requests, volunteers } });
+}));
+router.use((error, req, res, next) => {
+  console.error('Payment request failed:', error.name, error.code || error.statusCode || '');
+  if (!res.headersSent) fail(res, 503, 'Payment service temporarily unavailable. If you already paid, do not pay again; retry verification.');
 });
-
-router.post('/verify', async (req, res) => {
-  try {
-    const { donationId, razorpay_order_id: orderId, razorpay_payment_id: paymentId, razorpay_signature: signature } = req.body;
-    if (!donationId || !orderId || !paymentId || !signature) {
-      return res.status(400).json({ success: false, message: 'Payment verification details are incomplete' });
-    }
-    const donation = await Donation.findById(donationId);
-    if (!donation || donation.razorpayOrderId !== orderId) {
-      return res.status(404).json({ success: false, message: 'Donation order not found' });
-    }
-    if (donation.status === 'paid') {
-      return res.json({ success: donation.razorpayPaymentId === paymentId, status: 'paid', donationId, receiptId: donation.receiptId });
-    }
-    if (!['pending', 'cancelled', 'failed'].includes(donation.status)) {
-      return res.status(409).json({ success: false, status: donation.status, message: 'Donation is no longer payable' });
-    }
-
-    const expected = crypto.createHmac('sha256', process.env.RAZORPAY_KEY_SECRET)
-      .update(orderId + '|' + paymentId).digest('hex');
-    if (!safeHexEqual(signature, expected)) {
-      return res.status(400).json({ success: false, message: 'Payment signature verification failed' });
-    }
-
-    const payment = await getRazorpay().payments.fetch(paymentId);
-    if (payment.order_id !== orderId || payment.amount !== donation.amount * 100 || payment.currency !== donation.currency) {
-      return res.status(400).json({ success: false, message: 'Payment details do not match the donation' });
-    }
-    if (payment.status !== 'captured') {
-      return res.status(409).json({ success: false, status: payment.status, message: 'Payment has not been captured yet' });
-    }
-
-    const updated = await markPaid(orderId, paymentId);
-    if (!updated) {
-      const latest = await Donation.findById(donationId);
-      if (latest?.status === 'paid' && latest.razorpayPaymentId === paymentId) {
-        return res.json({ success: true, status: 'paid', donationId, receiptId: latest.receiptId });
-      }
-      return res.status(409).json({ success: false, message: 'Donation status changed; contact support if money was deducted' });
-    }
-    return res.json({ success: true, status: 'paid', donationId, receiptId: updated.receiptId, paymentId });
-  } catch (error) {
-    console.error('Payment verification failed:', error.message);
-    return res.status(500).json({ success: false, message: 'Unable to verify payment. Check payment status before retrying.' });
-  }
-});
-
-router.post('/cancel', async (req, res) => {
-  try {
-    const { donationId } = req.body;
-    if (!donationId) return res.status(400).json({ success: false, message: 'Donation reference is required' });
-    const donation = await Donation.findOneAndUpdate(
-      { _id: donationId, status: 'pending' },
-      { $set: { status: 'cancelled', failureReason: 'Checkout was dismissed' } },
-      { new: true }
-    );
-    return res.json({ success: true, status: donation?.status || 'unchanged' });
-  } catch {
-    return res.status(400).json({ success: false, message: 'Unable to update checkout status' });
-  }
-});
-
-router.post('/webhook', async (req, res) => {
-  try {
-    const secret = process.env.RAZORPAY_WEBHOOK_SECRET;
-    const signature = req.get('x-razorpay-signature');
-    if (!secret || !req.rawBody || !signature) return res.status(400).json({ success: false, message: 'Webhook configuration missing' });
-    const expected = crypto.createHmac('sha256', secret).update(req.rawBody).digest('hex');
-    if (!safeHexEqual(signature, expected)) return res.status(400).json({ success: false, message: 'Invalid webhook signature' });
-
-    const event = req.body.event;
-    const payment = req.body.payload?.payment?.entity;
-    if (event === 'payment.captured' && payment) {
-      const matched = await Donation.findOne({ razorpayOrderId: payment.order_id });
-      if (!matched || payment.amount !== matched.amount * 100 || payment.currency !== matched.currency || payment.status !== 'captured') {
-        console.warn('Captured payment webhook did not match expected order details');
-        return res.status(400).json({ success: false, message: 'Payment mismatch' });
-      }
-      const result = await markPaid(payment.order_id, payment.id);
-      if (!result) {
-        const existing = await Donation.findOne({ razorpayOrderId: payment.order_id });
-        if (!existing || existing.status !== 'paid' || existing.razorpayPaymentId !== payment.id) {
-          console.warn('Captured payment could not be matched to a donation:', payment.order_id);
-        }
-      }
-    } else if (event === 'payment.failed' && payment?.order_id) {
-      // Razorpay orders can have multiple attempts. Keep the donation payable
-      // until captured, explicitly cancelled, or reconciled by support.
-      await Donation.updateOne({ razorpayOrderId: payment.order_id, status: { $in: ['pending', 'cancelled'] } }, {
-        $set: { failureReason: String(payment.error_description || 'Payment attempt failed').slice(0, 500) }
-      });
-    }
-    return res.json({ success: true, received: true });
-  } catch (error) {
-    console.error('Razorpay webhook error:', error.message);
-    return res.status(500).json({ success: false, message: 'Webhook processing failed' });
-  }
-});
-
-router.get('/mode', (req, res) => {
-  const keyId = process.env.RAZORPAY_KEY_ID || '';
-  const mode = keyId.startsWith('rzp_test_') ? 'test'
-    : keyId.startsWith('rzp_live_') ? 'live' : 'unconfigured';
-  return res.json({ success: true, mode });
-});
-
-router.get('/donations-stats', async (req, res) => {
-  try {
-    const [summary] = await Donation.aggregate([
-      { $match: { status: 'paid' } },
-      { $group: { _id: null, totalDonations: { $sum: 1 }, totalAmount: { $sum: '$amount' } } }
-    ]);
-    return res.json({ success: true, stats: {
-      totalDonations: summary?.totalDonations || 0,
-      totalAmount: summary?.totalAmount || 0
-    } });
-  } catch {
-    return res.status(500).json({ success: false, message: 'Unable to load donation statistics' });
-  }
-});
-
 module.exports = router;

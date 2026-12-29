@@ -171,7 +171,7 @@ router.post('/login', wrap(async (req, res) => {
 router.get('/me', authenticated, (req, res) => res.json({ success: true, user: publicAccount(req.account) }));
 router.get('/donation-history', authenticated, wrap(async (req, res) => {
   if (!req.account.emailVerified) return res.json({ success: true, donations: [], verificationRequired: true });
-  const rows = await mongoose.connection.collection('donations').find({ donorEmail: req.account.email, status: 'paid' }, {
+  const rows = await mongoose.connection.collection('donations').find({ donorEmail: req.account.email, status: { $in: ['paid', 'test_paid', 'requested'] }, amountPaise: { $exists: true } }, {
     projection: { _id: 1, type: 1, amount: 1, status: 1, createdAt: 1 }
   }).sort({ createdAt: -1 }).limit(100).toArray();
   res.json({ success: true, donations: rows.map(row => ({ id: String(row._id), type: row.type, amount: row.amount, status: row.status, createdAt: row.createdAt })) });
@@ -257,3 +257,4 @@ router.use((error, req, res, next) => {
 });
 
 module.exports = { router, initializeAuth, authenticated, adminOnly, passwordHash, matchesPassword, validPassword, emailOf };
+

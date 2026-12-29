@@ -1,7 +1,9 @@
 const express = require("express");
 const cors = require("cors");
 const dotenv = require("dotenv");
+const mongoose = require("mongoose");
 const connectDB = require("./config/db");
+const { initializeRecords } = require("./models/records");
 const { router: authRouter, initializeAuth } = require('./routes/auth');
 
 dotenv.config();
@@ -39,17 +41,25 @@ app.use("/api/payments", require("./routes/payments"));
 app.use("/api/contact", require("./routes/contact"));
 
 app.get("/api/health", (req, res) => {
+  if (mongoose.connection.readyState !== 1) return res.status(503).json({ status: "unavailable", database: "disconnected" });
   res.json({
+    database: "connected",
     status: "OK",
     message: "Helping Hands API is running",
     timestamp: new Date()
   });
 });
 
+app.use((error, req, res, next) => {
+  console.error('API request failed:', error.name, error.code || '');
+  if (res.headersSent) return next(error);
+  const invalid = error.status === 400 || error.name === 'ValidationError';
+  res.status(invalid ? 400 : 503).json({ success: false, message: invalid ? 'Invalid request.' : 'Service temporarily unavailable. Please retry later.' });
+});
 const PORT = process.env.PORT || 5000;
 
 connectDB()
-  .then(initializeAuth)
+  .then(() => Promise.all([initializeAuth(), initializeRecords()]))
   .then(() => {
     app.listen(PORT, () => {
       console.log(`Server running on port ${PORT}`);
@@ -61,3 +71,4 @@ connectDB()
   });
 
 module.exports = app;
+
